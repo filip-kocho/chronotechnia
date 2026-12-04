@@ -89,6 +89,7 @@ export const MainBoard = memo(function MainBoard({ game, ui }: { game: GameState
         <pattern id="tex-present" width="22" height="22" patternUnits="userSpaceOnUse">
           <path d="M 22 0 L 0 0 0 22" fill="none" stroke="#a9d3ef" strokeWidth="0.8" opacity="0.08" />
         </pattern>
+        <BoardArtDefs />
       </defs>
 
       {/* Geared rim */}
@@ -97,10 +98,12 @@ export const MainBoard = memo(function MainBoard({ game, ui }: { game: GameState
           const a = i * 5;
           const r0 = 512;
           const r1 = 519;
-          return <path key={i} d={annularSector(r0, r1, a - 1.3, a + 1.3)} fill="#8a6a2a" opacity={0.9} />;
+          return <path key={i} d={annularSector(r0, r1, a - 1.3, a + 1.3)} fill="url(#brass)" stroke="#3a2a0c" strokeWidth={0.6} />;
         })}
       </g>
+      <BoardEngraving />
       <circle r={516} fill="url(#board-bg)" stroke="url(#brass)" strokeWidth={6} />
+      <circle r={512.5} fill="none" stroke="#2a1f08" strokeWidth={1.5} pointerEvents="none" />
       <circle r={449} fill="none" stroke="#e9cf8a" strokeOpacity={0.12} strokeWidth={1} pointerEvents="none" />
 
       <GateRing selected={selectedGates} />
@@ -117,6 +120,11 @@ export const MainBoard = memo(function MainBoard({ game, ui }: { game: GameState
       {(['past', 'present', 'future'] as const).map((tl) => (
         <Ring key={tl} timeline={tl} game={game} ui={ui} workersBySpace={workersBySpace} />
       ))}
+      {/* Brass gear tracks in the gaps between the rings (designer request 2026-12-04). */}
+      <GearTrack r={218} width={8} />
+      <GearTrack r={326} width={8} />
+      <GearTrack r={451} width={5} />
+      <GearTrack r={109} width={5} />
 
       {/* Fixed Gate-boundary guides, above the rings so alignment is always readable. */}
       <g pointerEvents="none" opacity={0.45}>
@@ -145,7 +153,7 @@ function GateRing({ selected }: { selected: Set<number> }) {
           <g key={g}>
             <path
               d={annularSector(454, 510, a0 + 0.6, a1 - 0.6)}
-              fill={sel ? '#5a4517' : '#1a1810'}
+              fill={sel ? 'url(#gate-leaf-on)' : 'url(#gate-leaf)'}
               stroke={sel ? '#f3d27a' : '#7a6332'}
               strokeWidth={sel ? 3 : 1.5}
               filter={sel ? 'url(#glow)' : undefined}
@@ -153,7 +161,13 @@ function GateRing({ selected }: { selected: Set<number> }) {
               <title>{`Gate ${GATE_NAME[g]} (fixed)${sel ? ' — selected by the active player' : ''}`}</title>
             </path>
             <path id={`gate-arc-${i}`} d={textArc(482, a0, a1, flip)} fill="none" />
-            <text fontFamily="Cinzel, serif" fontSize={22} fill={sel ? '#fff1c4' : '#d9b866'} letterSpacing={3} dominantBaseline="middle">
+            {[a0 + 2, a1 - 2].flatMap((a) =>
+              [463, 501].map((rr) => {
+                const p = polar(rr, a);
+                return <circle key={`${a}-${rr}`} cx={p.x} cy={p.y} r={3.2} fill="url(#rivet)" stroke="#2a1f08" strokeWidth={0.8} pointerEvents="none" />;
+              }),
+            )}
+            <text fontFamily="Cinzel, serif" fontSize={22} fontWeight={700} fill={sel ? '#fff1c4' : '#e3c477'} letterSpacing={3} dominantBaseline="middle" stroke="#1a1206" strokeWidth={3} paintOrder="stroke">
               <textPath href={`#gate-arc-${i}`} startOffset="50%" textAnchor="middle">
                 {`${GATE_GLYPH[g]}  ${GATE_NAME[g].toUpperCase()}`}
               </textPath>
@@ -184,6 +198,8 @@ function Ring({
   const rotation = steps * RING_STEP_DEG;
   const segments = SEGMENTS.filter((s) => s.timeline === timeline);
   const spaces = SPACES.filter((s) => s.timeline === timeline);
+  // Labels are drawn after the ring's artwork (grain, light, dividers) so the text stays crisp.
+  const labelEls: React.ReactNode[] = [];
 
   return (
     <g style={{ transform: `rotate(${rotation}deg)`, transition: RING_TRANSITION }} data-ring={timeline}>
@@ -212,13 +228,23 @@ ${action.summary}`}</title>
             {timeline !== 'future' && (
               <path d={annularSector(st.r0, st.r1, a0, a1)} fill={`url(#tex-${timeline})`} pointerEvents="none" />
             )}
-            {labels.map((l) => (
-              <ActionLabel key={l.key} id={l.key} a0={l.a0} a1={l.a1} r={st.label} name={sectorName(seg, l.ids)} parts={actionLabelParts(seg, game.config, l.ids)} color={st.labelColor} />
-            ))}
+            {void labelEls.push(
+              ...labels.map((l) => (
+                <ActionLabel key={l.key} id={l.key} a0={l.a0} a1={l.a1} r={st.label} name={sectorName(seg, l.ids)} parts={actionLabelParts(seg, game.config, l.ids)} color={st.labelColor} />
+              )),
+            )}
           </g>
         );
       })}
 
+      {timeline === 'future' && <Nebula r0={st.r0} r1={st.r1} />}
+      <LatheGrain r0={st.r0} r1={st.r1} tint={st.labelColor} />
+      {/* Light and shade across the ring's width: it reads as a raised, turned band of material. */}
+      <circle r={(st.r0 + st.r1) / 2} fill="none" strokeWidth={st.r1 - st.r0} stroke={`url(#bevel-${timeline})`} pointerEvents="none" />
+      {segments.map((seg) => (
+        <SegmentDivider key={`div-${seg.id}`} r0={st.r0} r1={st.r1} a={seg.startDeg} />
+      ))}
+      {labelEls}
       {segments.map((seg) => seg.basin && <OutpostBasin key={`basin-${seg.id}`} basin={seg.basin} r={st.spaces} game={game} segmentId={seg.id} />)}
       {timeline === 'future' && <Starfield r0={st.r0} r1={st.r1} />}
       {spaces.map((space) => (
@@ -239,7 +265,18 @@ function Starfield({ r0, r1 }: { r0: number; r1: number }) {
     <g pointerEvents="none" aria-hidden>
       {STARS.map((st, i) => {
         const p = polar(r0 + 8 + st.t * (r1 - r0 - 16), st.a);
-        return <circle key={i} cx={p.x} cy={p.y} r={st.s} fill="#e6dcff" opacity={0.18 + st.t * 0.3} />;
+        return (
+          <circle
+            key={i}
+            cx={p.x}
+            cy={p.y}
+            r={st.s}
+            fill="#e6dcff"
+            opacity={0.25 + st.t * 0.45}
+            className={i % 3 === 0 ? 'star' : undefined}
+            style={i % 3 === 0 ? { animationDelay: `${(i % 9) * 0.6}s` } : undefined}
+          />
+        );
       })}
     </g>
   );
@@ -547,11 +584,11 @@ function Space({
       <g style={upright}>
         <circle
           r={legal ? 23 : 20}
-          fill={legal ? '#123a3f' : space.timeline === 'future' && space.value === 0 ? FORFEIT_FILL : space.takeBasin ? HAND_FILL : '#0e1220'}
+          fill={legal ? '#123a3f' : space.timeline === 'future' && space.value === 0 ? FORFEIT_FILL : space.takeBasin ? HAND_FILL : 'url(#spot-glass)'}
           stroke={legal ? '#6ff2e0' : ringColor}
           strokeWidth={legal ? 3 : spec === 'preferred' ? 3.2 : 1.5}
           strokeDasharray={!legal && !spec ? '4 3' : undefined}
-          filter={legal ? 'url(#glow)' : undefined}
+          filter={legal ? 'url(#glow)' : 'url(#spot-shadow)'}
           className={legal ? 'legal-pulse cursor-pointer' : undefined}
           onClick={onActivate}
           tabIndex={legal ? 0 : -1}
@@ -561,6 +598,8 @@ function Space({
         >
           <title>{tip}</title>
         </circle>
+        {!legal && <circle r={16.5} fill="none" stroke="#ffffff" strokeOpacity={0.08} strokeWidth={1} pointerEvents="none" />}
+        {!legal && <circle r={22.6} fill="none" stroke="url(#bezel)" strokeWidth={2} pointerEvents="none" />}
         {/* Worker icon of the profession allowed on this spot (any worker on a neutral spot). */}
         {!worker && !ui.showIds && <SpotWorker space={space} />}
         {/* Spot extras centred on the rim: gained = plain icon, paid = icon in a circle (RD-59). */}
@@ -626,6 +665,148 @@ function OutpostBasin({ basin, r, game, segmentId }: { basin: { startDeg: number
           );
         })
       )}
+    </g>
+  );
+}
+
+/* ───────────── Artwork (designer request 2026-12-04: artistic pleasure on the main board) ───────────── */
+
+/** A radial gradient lighting a ring band from its inner edge (r0) to its outer edge (r1): shade, light, shade. */
+function Bevel({ id, r0, r1, tint }: { id: string; r0: number; r1: number; tint: string }) {
+  const o = (r: number) => `${(r / r1) * 100}%`;
+  return (
+    <radialGradient id={id} gradientUnits="userSpaceOnUse" cx={0} cy={0} r={r1}>
+      <stop offset={o(r0)} stopColor="#000" stopOpacity={0.7} />
+      <stop offset={o(r0 + 3)} stopColor={tint} stopOpacity={0.28} />
+      <stop offset={o(r0 + 22)} stopColor="#000" stopOpacity={0.05} />
+      <stop offset={o((r0 + r1) / 2)} stopColor={tint} stopOpacity={0.1} />
+      <stop offset={o(r1 - 20)} stopColor="#000" stopOpacity={0.05} />
+      <stop offset={o(r1 - 3)} stopColor={tint} stopOpacity={0.26} />
+      <stop offset="100%" stopColor="#000" stopOpacity={0.75} />
+    </radialGradient>
+  );
+}
+
+function BoardArtDefs() {
+  return (
+    <>
+      <Bevel id="bevel-past" r0={RINGS.past.r0} r1={RINGS.past.r1} tint="#ffd99a" />
+      <Bevel id="bevel-present" r0={RINGS.present.r0} r1={RINGS.present.r1} tint="#bfe6ff" />
+      <Bevel id="bevel-future" r0={RINGS.future.r0} r1={RINGS.future.r1} tint="#e2d4ff" />
+      <radialGradient id="spot-glass" cx="0.38" cy="0.3" r="0.8">
+        <stop offset="0%" stopColor="#2c3554" />
+        <stop offset="55%" stopColor="#0f1424" />
+        <stop offset="100%" stopColor="#06080f" />
+      </radialGradient>
+      <filter id="spot-shadow" x="-40%" y="-40%" width="180%" height="180%">
+        <feDropShadow dx="0" dy="2" stdDeviation="2.2" floodColor="#000" floodOpacity="0.65" />
+      </filter>
+      <linearGradient id="gate-leaf" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#30271a" />
+        <stop offset="50%" stopColor="#1a150b" />
+        <stop offset="100%" stopColor="#33291a" />
+      </linearGradient>
+      <linearGradient id="gate-leaf-on" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#8a6a26" />
+        <stop offset="45%" stopColor="#5a4517" />
+        <stop offset="100%" stopColor="#9b7a30" />
+      </linearGradient>
+      <radialGradient id="rivet" cx="0.35" cy="0.3" r="0.8">
+        <stop offset="0%" stopColor="#fff4cf" />
+        <stop offset="45%" stopColor="#c9a24e" />
+        <stop offset="100%" stopColor="#5a4214" />
+      </radialGradient>
+      <linearGradient id="bezel" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#f6e2a4" />
+        <stop offset="50%" stopColor="#9c7a33" />
+        <stop offset="100%" stopColor="#4a3812" />
+      </linearGradient>
+      <radialGradient id="nebula-rose" r="0.5">
+        <stop offset="0%" stopColor="#ff7ac8" stopOpacity="0.35" />
+        <stop offset="100%" stopColor="#ff7ac8" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id="nebula-azure" r="0.5">
+        <stop offset="0%" stopColor="#6fc6ff" stopOpacity="0.3" />
+        <stop offset="100%" stopColor="#6fc6ff" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id="nebula-gold" r="0.5">
+        <stop offset="0%" stopColor="#ffd88a" stopOpacity="0.22" />
+        <stop offset="100%" stopColor="#ffd88a" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id="portal-swirl" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0%" stopColor="#fff2c8" stopOpacity="0.32" />
+        <stop offset="40%" stopColor="#b9a3ff" stopOpacity="0.14" />
+        <stop offset="100%" stopColor="#0a0c18" stopOpacity="0" />
+      </radialGradient>
+    </>
+  );
+}
+
+/** A brass gear track in the gap between two rings: a polished band with teeth cut into it. */
+function GearTrack({ r, width }: { r: number; width: number }) {
+  return (
+    <g pointerEvents="none" aria-hidden>
+      <circle r={r} fill="none" stroke="#120d04" strokeWidth={width + 3} />
+      <circle r={r} fill="none" stroke="url(#brass)" strokeWidth={width} />
+      <circle r={r} fill="none" stroke="#2a1f08" strokeWidth={width * 0.55} strokeDasharray="1.5 4.5" opacity={0.7} />
+      <circle r={r - width / 2} fill="none" stroke="#fff1c4" strokeOpacity={0.35} strokeWidth={0.7} />
+      <circle r={r + width / 2} fill="none" stroke="#000" strokeOpacity={0.5} strokeWidth={0.8} />
+    </g>
+  );
+}
+
+/** Fine engraved lines just outside the brass rim. */
+function BoardEngraving() {
+  return (
+    <g pointerEvents="none" aria-hidden>
+      <circle r={521.5} fill="none" stroke="#d9b866" strokeOpacity={0.35} strokeWidth={0.8} />
+    </g>
+  );
+}
+
+/** Fine concentric lathe marks across a ring: the band looks turned from metal. */
+function LatheGrain({ r0, r1, tint }: { r0: number; r1: number; tint: string }) {
+  const lines = [];
+  for (let r = r0 + 5, k = 0; r < r1 - 3; r += 3.5, k++)
+    lines.push(<circle key={r} r={r} fill="none" stroke={k % 4 === 0 ? tint : '#000'} strokeOpacity={k % 4 === 0 ? 0.07 : 0.12} strokeWidth={0.6} />);
+  return (
+    <g pointerEvents="none" aria-hidden>
+      {lines}
+    </g>
+  );
+}
+
+/** A brass divider between two actions of a ring, riveted at both ends. */
+function SegmentDivider({ r0, r1, a }: { r0: number; r1: number; a: number }) {
+  const p0 = polar(r0, a);
+  const p1 = polar(r1, a);
+  const q0 = polar(r0 + 7, a);
+  const q1 = polar(r1 - 7, a);
+  return (
+    <g pointerEvents="none" aria-hidden>
+      <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#0d0903" strokeWidth={5} />
+      <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="url(#brass)" strokeWidth={2.4} />
+      <circle cx={q0.x} cy={q0.y} r={3.4} fill="url(#rivet)" stroke="#2a1f08" strokeWidth={0.8} />
+      <circle cx={q1.x} cy={q1.y} r={3.4} fill="url(#rivet)" stroke="#2a1f08" strokeWidth={0.8} />
+    </g>
+  );
+}
+
+/** Coloured clouds drifting through the Future band (they turn with the ring). */
+const NEBULAE = [
+  { a: 20, f: 0.35, w: 120, h: 60, g: 'nebula-rose' },
+  { a: 95, f: 0.6, w: 140, h: 55, g: 'nebula-azure' },
+  { a: 170, f: 0.45, w: 110, h: 60, g: 'nebula-gold' },
+  { a: 235, f: 0.55, w: 150, h: 55, g: 'nebula-rose' },
+  { a: 300, f: 0.4, w: 130, h: 60, g: 'nebula-azure' },
+];
+function Nebula({ r0, r1 }: { r0: number; r1: number }) {
+  return (
+    <g pointerEvents="none" aria-hidden>
+      {NEBULAE.map((n, i) => {
+        const p = polar(r0 + (r1 - r0) * n.f, n.a);
+        return <ellipse key={i} cx={p.x} cy={p.y} rx={n.w / 2} ry={n.h / 2} transform={`rotate(${n.a} ${p.x} ${p.y})`} fill={`url(#${n.g})`} />;
+      })}
     </g>
   );
 }

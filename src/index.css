@@ -520,3 +520,167 @@ svg [tabindex]:focus-visible {
   display: inline-block;
   vertical-align: -2px;
 }
+
+.spin-rev {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 18s linear infinite reverse;
+}
+
+/* ───── Personal Laboratory (designer request 2026-12-04) ───── */
+.lab-frame {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--player, #b08d3c) 22%, transparent), transparent 55%),
+    repeating-linear-gradient(0deg, rgba(169, 211, 239, 0.035) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, rgba(169, 211, 239, 0.035) 0 1px, transparent 1px 24px),
+    linear-gradient(180deg, #121a30, #0b1020 60%, #0a0e1b);
+  border: 2px solid transparent;
+  border-image: linear-gradient(160deg, #f6e2a4, #8a6a26 30%, color-mix(in srgb, var(--player, #b08d3c) 70%, #6e5420) 55%, #8a6a26 80%, #f6e2a4) 1;
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 4px #0a0d18,
+    inset 0 0 0 5px rgba(217, 184, 102, 0.35),
+    inset 0 0 40px rgba(0, 0, 0, 0.55),
+    0 24px 50px -20px rgba(0, 0, 0, 0.9);
+}
+/* Brass corner plates with a rivet. */
+.lab-frame::before,
+.lab-frame::after {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 9px 9px, #fff4cf 0, #c9a24e 2px, #5a4214 3.6px, transparent 4.2px),
+    linear-gradient(135deg, #e9cf8a, #8a6a26 55%, transparent 56%);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
+}
+.lab-frame::before {
+  top: -2px;
+  left: -2px;
+}
+.lab-frame::after {
+  top: -2px;
+  right: -2px;
+  transform: scaleX(-1);
+}
+.lab-header {
+  padding-bottom: 8px;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, rgba(217, 184, 102, 0.6), transparent 75%) 1;
+}
+.player-name {
+  text-shadow:
+    0 0 14px color-mix(in srgb, currentColor 55%, transparent),
+    0 1px 0 rgba(0, 0, 0, 0.8);
+}
+.player-seal {
+  box-shadow:
+    0 0 0 2px #0a0d18,
+    0 0 0 3.5px #d9b866,
+    0 0 12px currentColor;
+}
+
+/* Resource chips: enamel pills set in brass. */
+.chip {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.35));
+  border-color: rgba(217, 184, 102, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 2px 6px -2px rgba(0, 0, 0, 0.8);
+}
+.chip-tf {
+  border-color: rgba(248, 113, 113, 0.5);
+  background: linear-gradient(180deg, rgba(127, 29, 29, 0.45), rgba(40, 6, 6, 0.6));
+}
+
+/* Return tracks: a column per profession, tinted by its colour, with recessed slots. */
+.track-col {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--prof) 14%, transparent), transparent 45%),
+    rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 14px -8px rgba(0, 0, 0, 0.9);
+}
+.track-slot {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* The hand: a velvet tray. */
+.hand-tray {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(143, 114, 214, 0.12), transparent 70%),
+    linear-gradient(180deg, #1a1230, #0e0a1c);
+  border: 1px solid rgba(217, 184, 102, 0.3);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+
+/* ───── Cards (designer request 2026-12-04): enamel in the category colour, a foil edge, a sheen on hover ───── */
+.card-frame {
+  position: relative;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--cat) 24%, transparent), transparent 48%),
+    radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.08), transparent 55%),
+    linear-gradient(180deg, #131a30, #0c1122);
+  border: 1px solid color-mix(in srgb, var(--cat) 60%, #2a3047);
+  box-shadow:
+    inset 0 0 0 2px #0a0d18,
+    inset 0 0 0 3px color-mix(in srgb, var(--cat) 22%, transparent),
+    0 12px 22px -12px rgba(0, 0, 0, 0.95);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.card-frame::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cat) 80%, #fff), transparent);
+  pointer-events: none;
+}
+.card-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.09) 50%, transparent 65%);
+  background-size: 250% 100%;
+  background-position: 120% 0;
+  transition: background-position 0.8s ease;
+  pointer-events: none;
+}
+.card-frame:hover::before {
+  background-position: -20% 0;
+}
+button.card-frame:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 2px #0a0d18,
+    inset 0 0 0 3px color-mix(in srgb, var(--cat) 40%, transparent),
+    0 0 18px -4px color-mix(in srgb, var(--cat) 60%, transparent),
+    0 16px 26px -12px rgba(0, 0, 0, 0.95);
+}
+
+/* Small-caps section labels get a gold lozenge. */
+.label::before {
+  content: '◆';
+  margin-right: 0.5em;
+  font-size: 0.75em;
+  color: #d9b866;
+  opacity: 0.8;
+}
+
+/* Panel headings: engraved small capitals over a fading gold rule. */
+.panel h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  padding-bottom: 5px;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, rgba(217, 184, 102, 0.5), transparent 70%) 1;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+}

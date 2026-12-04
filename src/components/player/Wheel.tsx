@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Puzzle } from 'lucide-react';
 import { PILE_KEYS, type DepositSlot } from '../../game/types/resources';
-import { annularSector, polar } from '../../game/utils/geometry';
+import { annularSector } from '../../game/utils/geometry';
 import { RESOURCE_LABEL, ResourceIcon } from '../ui/icons';
 import { RotationArrow, type ArrowControl } from './RotationArrow';
+import { WheelArtDefs, WheelBezel, WheelHub } from './WheelArt';
 
 const TRANSITION = 'transform 900ms cubic-bezier(0.45, 0.05, 0.2, 1)';
 
@@ -46,14 +47,9 @@ export function Wheel({
           <stop offset="0%" stopColor="#f0d897" />
           <stop offset="100%" stopColor="#7d6127" />
         </radialGradient>
+        <WheelArtDefs id={id} accent={accent} />
       </defs>
-      <circle r={126} fill="#0b0f1c" stroke="#7a6332" strokeWidth={3} />
-      {Array.from({ length: sectorCount }, (_, i) => {
-        const a = i * notch + notch / 2;
-        const p0 = polar(120, a);
-        const p1 = polar(126, a);
-        return <line key={i} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#7a6332" strokeWidth={2} />;
-      })}
+      <WheelBezel id={id} notches={sectorCount} />
 
       <g style={{ transform: `rotate(${discDeg}deg)`, transition: TRANSITION }}>
         {sectors.map((slot, i) => {
@@ -74,9 +70,10 @@ export function Wheel({
             <g key={i}>
               <path
                 d={annularSector(26, 116, a - notch / 2 + 0.8, a + notch / 2 - 0.8)}
-                fill={sel ? '#2a2611' : i % 2 ? '#141a2b' : '#111626'}
-                stroke={sel ? accent : '#3b4258'}
+                fill={sel ? `url(#${id}-sel)` : i % 2 ? `url(#${id}-sector-b)` : `url(#${id}-sector-a)`}
+                stroke={sel ? accent : '#4a5272'}
                 strokeWidth={sel ? 2.5 : 1}
+                strokeOpacity={sel ? 1 : 0.7}
               >
                 <title>{tip}</title>
               </path>
@@ -122,9 +119,12 @@ export function Wheel({
         })}
       </g>
 
-      <circle r={24} fill={`url(#${id}-hub)`} stroke="#3e3014" strokeWidth={2} />
-      <circle r={7} fill="#2a2010" />
-      <path d="M 0 -116 L -11 -138 L 11 -138 Z" fill={accent} stroke="#2a2010" strokeWidth={1.5} />
+      <WheelHub id={id} />
+      {/* The fixed pointer: a cut gem in the wheel's accent, set in brass. */}
+      <g filter={`url(#${id}-shadow)`}>
+        <path d="M 0 -113 L -13 -140 L 13 -140 Z" fill={`url(#${id}-brass)`} stroke="#2a2010" strokeWidth={1.2} />
+        <path d="M 0 -118 L -8.5 -136 L 8.5 -136 Z" fill={accent} stroke="#fff6d6" strokeOpacity={0.5} strokeWidth={0.8} />
+      </g>
 
       {arrows && (
         <>

@@ -41,7 +41,11 @@ export function OriginPortal({
         filter={highlighted || originSelected ? 'url(#glow)' : undefined}
         className={highlighted ? 'legal-pulse' : undefined}
       />
+      {/* A slow vortex of light (designer request 2026-12-04). */}
+      <circle r={98} fill="url(#portal-swirl)" pointerEvents="none" />
+      <circle r={88} fill="none" stroke="#b9a3ff" strokeOpacity={0.35} strokeWidth={1} strokeDasharray="22 10 4 10" className="spin-slow" pointerEvents="none" />
       <circle r={78} fill="none" stroke="#3d3270" strokeDasharray="3 5" className="spin-slow" />
+      <circle r={66} fill="none" stroke="#e9cf8a" strokeOpacity={0.3} strokeWidth={0.8} strokeDasharray="12 8" className="spin-rev" pointerEvents="none" />
       <text y={-44} textAnchor="middle" fontSize={34} fill="#e9cf8a" fontFamily="Cinzel, serif">
         ⊙
       </text>

@@ -168,13 +168,13 @@ export function PlayerBoard({
       style={{ ["--player" as string]: player.color }}
       aria-label={`${player.name}'s Personal Laboratory`}
     >
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <header className="lab-header flex flex-wrap items-center gap-x-3 gap-y-1">
         <span
-          className="h-3.5 w-3.5 rounded-full"
+          className="player-seal h-4 w-4 rounded-full"
           style={{ background: player.color }}
         />
         <h2
-          className="font-display text-xl tracking-widest"
+          className="player-name font-display text-xl font-bold tracking-widest"
           style={{ color: player.color }}
         >
           {player.name.toUpperCase()}
@@ -499,7 +499,7 @@ export function PlayerBoard({
       {/* RD-74: workers in the Lab stand only on their return track or card spots; the old Lab entrance shows only when used. */}
       {start.length > 0 && (
         <div
-          className="flex min-h-11 flex-wrap items-center gap-1 rounded-lg border border-brass-700/40 bg-black/25 px-2 py-1"
+          className="hand-tray flex min-h-11 flex-wrap items-center gap-1 rounded-lg px-2 py-1"
           title="Lab entrance: workers awaiting first deployment"
         >
           {start.map((w) => (
@@ -549,8 +549,8 @@ function ReturnTrack({
   const reward = PROFESSION_RETURN_REWARD[profession];
   return (
     <div
-      className="rounded-lg border bg-black/30 p-1"
-      style={{ borderColor: `${PROFESSION_COLOR[profession]}66` }}
+      className="track-col rounded-lg border p-1"
+      style={{ borderColor: `${PROFESSION_COLOR[profession]}66`, ["--prof" as string]: PROFESSION_COLOR[profession] }}
     >
       <div
         className="mb-1 flex items-center justify-center gap-1"
@@ -569,7 +569,7 @@ function ReturnTrack({
           return (
             <li
               key={spot}
-              className="flex h-7 items-center justify-between rounded-md border border-white/5 bg-white/[0.03] px-1"
+              className="track-slot flex h-7 items-center justify-between rounded-md px-1"
               title={
                 reward === "removeTf"
                   ? `Spot ${spot + 1}: remove ${spot + 1} TF`

@@ -4,6 +4,7 @@ import { annularSector, polar } from '../../game/utils/geometry';
 import { TYPE_ICON } from '../cards/cardIcons';
 import { GATE_GLYPH } from '../ui/icons';
 import { RotationArrow, type ArrowControl } from './RotationArrow';
+import { WheelArtDefs, WheelBezel, WheelHub } from './WheelArt';
 
 const TRANSITION = 'transform 900ms cubic-bezier(0.45, 0.05, 0.2, 1)';
 
@@ -18,7 +19,16 @@ export function FutureDial({ futureSteps, arrows }: { futureSteps: number; arrow
   });
   return (
     <svg viewBox="-182 -192 364 332" className="h-full w-full" role="group" aria-label="Future ring">
-      <circle r={126} fill="#0b0f1c" stroke="#5a4a8f" strokeWidth={3} />
+      <defs>
+        <WheelArtDefs id="fdial" accent="#8f72d6" />
+        <radialGradient id="fdial-band" gradientUnits="userSpaceOnUse" cx={0} cy={0} r={100}>
+          <stop offset="35%" stopColor="#120c26" />
+          <stop offset="75%" stopColor="#30245a" />
+          <stop offset="97%" stopColor="#3d2f70" />
+          <stop offset="100%" stopColor="#120c26" />
+        </radialGradient>
+      </defs>
+      <WheelBezel id="fdial" notches={4} />
       {/* Fixed gate marks */}
       {GATE_IDS.map((g, i) => {
         const p = polar(113, i * RING_STEP_DEG);
@@ -33,7 +43,8 @@ export function FutureDial({ futureSteps, arrows }: { futureSteps: number; arrow
           <path
             key={seg.id}
             d={annularSector(36, 98, seg.startDeg + 1, seg.startDeg + seg.widthDeg - 1)}
-            fill={i % 2 ? '#251c3c' : '#2b2145'}
+            fill="url(#fdial-band)"
+            fillOpacity={i % 2 ? 0.85 : 1}
             stroke="#8f72d6"
             strokeWidth={1.5}
           />
@@ -48,10 +59,7 @@ export function FutureDial({ futureSteps, arrows }: { futureSteps: number; arrow
           );
         })}
       </g>
-      <circle r={32} fill="#120f26" stroke="#b08d3c" strokeWidth={2} />
-      <text textAnchor="middle" dominantBaseline="central" fontSize={22} fill="#e9cf8a">
-        ⊙
-      </text>
+      <WheelHub id="fdial" r={30} />
       {arrows && (
         <>
           <RotationArrow dir="cw" radius={150} control={arrows.cw} />
