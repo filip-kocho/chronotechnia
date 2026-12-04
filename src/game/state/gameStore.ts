@@ -5,7 +5,8 @@ import { getLegalMoves, type MoveOption } from '../engine/MovementEngine';
 import type { Direction, Mechanism } from '../types/board';
 import type { ActionChoice, Command, GameState, TilePicks } from '../types/game';
 import { deserializeGame, serializeGame } from '../utils/serialization';
-import { playBotTurn } from '../ai/Bot';
+import { chooseTurn } from '../ai/Bot';
+import { playCommands, playTicks } from '../../components/ui/sound';
 
 /** Pause before a bot moves, so its turn can be followed on the board. */
 export const BOT_DELAY_MS = 900;
@@ -147,6 +148,7 @@ export const useGameStore = create<Store>((set, get) => {
     // Once face-down cards are revealed, undoing would let a player peek at the deck: lock the turn.
     const revealed = state.turn.phase === 'decide' && !!state.turn.pending?.fromDeck;
     persist(state);
+    playCommands(commands);
     set({
       game: state,
       handoff: turnEnded && needsHandoff(state, get().privacy),
@@ -204,7 +206,15 @@ export const useGameStore = create<Store>((set, get) => {
         const before = get().game;
         if (!before || before !== game || get().screen !== 'game') return set({ botThinking: false });
         try {
-          const after = playBotTurn(before);
+          // The bot's turn, command by command, so its hands are heard on the table too.
+          const cmds = chooseTurn(before);
+          let after = before;
+          for (const c of cmds) {
+            const r = applyCommand(after, c);
+            if (!r.ok) throw new Error(r.error);
+            after = r.state;
+          }
+          playCommands(cmds);
           persist(after);
           set({
             game: after,
@@ -291,6 +301,7 @@ export const useGameStore = create<Store>((set, get) => {
         const list = next ? [...rest, next] : rest;
         // Refuse a notch that cannot be paid (the arrow is red then anyway).
         if (next && (!cur || cur.direction === direction) && applyPreviews(game, list).error) return;
+        playTicks(1);
         set({ previews: list, error: null, selectedWorkerId: null, pendingChoice: null });
         return;
       }

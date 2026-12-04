@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Bot, Bug, Download, Eye, EyeOff, History, Home, Library, Upload } from 'lucide-react';
+import { BookOpen, Bot, Bug, Download, Eye, EyeOff, History, Home, Library, Upload, Volume2, VolumeX } from 'lucide-react';
+import { isMuted, playCoin, setMuted } from '../ui/sound';
 import { GameOverPanel } from '../ui/GameOverPanel';
 import { HandoffOverlay } from '../ui/HandoffOverlay';
 import { Toasts } from '../ui/Toasts';
@@ -59,6 +60,12 @@ export function GameScreen({ game }: { game: GameState }) {
   }, []);
   const [viewOverride, setViewOverride] = useState<{ turn: number; player: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [muted, setMutedState] = useState(isMuted);
+  const toggleSound = () => {
+    setMuted(!muted);
+    setMutedState(!muted);
+    if (muted) playCoin();
+  };
   const viewing = viewOverride && viewOverride.turn === game.turnNumber ? viewOverride.player : game.currentPlayer;
 
   const display = useMemo(() => displayState(game, preview, previews), [game, preview, previews]);
@@ -122,7 +129,9 @@ export function GameScreen({ game }: { game: GameState }) {
   };
 
   return (
-    <div className="mx-auto flex max-w-[1760px] flex-col gap-3 px-4 py-3">
+    <div className="on-table mx-auto flex max-w-[1760px] flex-col gap-4 px-6 py-4">
+      {/* Designer request 2026-12-04: the game is played on a table. */}
+      <div className="tabletop" aria-hidden />
       <header className="game-header flex flex-wrap items-center gap-3 pb-2">
         <h1 className="gilded font-display text-2xl font-bold tracking-[0.3em]">CHRONOTECHNIA</h1>
         <span className="hidden text-xs italic text-slate-400 2xl:inline">History is not written. It is forged.</span>
@@ -149,6 +158,15 @@ export function GameScreen({ game }: { game: GameState }) {
             aria-label="Privacy screen between turns"
           >
             {privacy ? <EyeOff size={15} /> : <Eye size={15} />}
+          </button>
+          <button
+            className={`btn-icon ${muted ? '' : 'btn-sm-on'}`}
+            onClick={toggleSound}
+            aria-pressed={!muted}
+            title={muted ? 'Table sounds: off' : 'Table sounds: on'}
+            aria-label="Table sounds"
+          >
+            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
           </button>
           <button className="btn-icon" onClick={() => openRules('game')} title="Rules" aria-label="Rules">
             <BookOpen size={15} />
@@ -185,8 +203,8 @@ export function GameScreen({ game }: { game: GameState }) {
         </nav>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(460px,600px)]">
-        <main className="flex min-w-0 flex-col gap-3">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(460px,600px)]">
+        <main className="flex min-w-0 flex-col gap-5">
           {/* Live: `display` includes the active player's rotation preview. */}
           <Scoreboard game={display} viewing={viewing} onView={(p) => setViewOverride({ turn: game.turnNumber, player: p })} />
           <div className="board-stage mx-auto aspect-square w-full max-w-[880px]">
