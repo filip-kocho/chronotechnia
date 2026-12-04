@@ -35,7 +35,8 @@ export function SetupScreen() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
-      <h1 className="mb-6 font-display text-3xl tracking-[0.3em] text-brass-100">NEW GAME</h1>
+      <h1 className="gilded mb-2 font-display text-3xl font-bold tracking-[0.3em]">NEW GAME</h1>
+      <div className="ornament mb-6 max-w-xs">✦</div>
       <div className="panel flex flex-col gap-6 p-6">
         <fieldset>
           <legend className="label">Institutions — human (hot-seat) or bot</legend>

@@ -66,7 +66,7 @@ export function HistoryScreen() {
   return (
     <div className="mx-auto flex max-w-[1600px] flex-col gap-3 px-4 py-3">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-2xl tracking-[0.3em] text-brass-100">TURN HISTORY</h1>
+        <h1 className="gilded font-display text-2xl font-bold tracking-[0.3em]">TURN HISTORY</h1>
         <button className="btn-secondary ml-auto" onClick={() => setScreen('game')}>
           Back to game
         </button>

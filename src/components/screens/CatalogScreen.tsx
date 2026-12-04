@@ -102,7 +102,7 @@ export function CatalogScreen() {
   return (
     <div className="mx-auto max-w-[1500px] px-4 py-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl tracking-[0.3em] text-brass-100">CARD CATALOG</h1>
+        <h1 className="gilded font-display text-3xl font-bold tracking-[0.3em]">CARD CATALOG</h1>
         <button className="btn-secondary" onClick={() => setScreen(backTo)}>
           {backTo === 'game' ? 'Back to the game' : 'Back'}
         </button>

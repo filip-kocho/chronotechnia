@@ -95,7 +95,7 @@ export function RulesScreen() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-display text-3xl tracking-[0.3em] text-brass-100">RULES</h1>
+        <h1 className="gilded font-display text-3xl font-bold tracking-[0.3em]">RULES</h1>
         <button className="btn-secondary" onClick={() => setScreen(back)}>
           {back === 'game' ? 'Back to the game' : 'Back'}
         </button>
@@ -158,9 +158,11 @@ export function RulesScreen() {
                 {(['explorer', 'engineer', 'scientist', 'architect', 'chronomancer'] as const).map((p, i) => {
                   const Icon = PROFESSION_ICON[p];
                   return (
-                    <span key={p} className="inline-flex items-center gap-1">
+                    <span key={p}>
                       {i > 0 && ', '}
-                      <Icon size={13} color={PROFESSION_COLOR[p]} /> {PROFESSION_LABEL[p]}
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                        <Icon size={13} color={PROFESSION_COLOR[p]} /> {PROFESSION_LABEL[p]}
+                      </span>
                     </span>
                   );
                 })}

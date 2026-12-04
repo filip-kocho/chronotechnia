@@ -3,6 +3,7 @@ import { useGameStore } from './game/state/gameStore';
 import { GameScreen } from './components/screens/GameScreen';
 import { MenuScreen } from './components/screens/MenuScreen';
 import { SetupScreen } from './components/screens/SetupScreen';
+import { Backdrop } from './components/ui/Backdrop';
 
 // Secondary screens are code-split so the game itself loads faster (Phase 6 performance).
 const RulesScreen = lazy(() => import('./components/screens/RulesScreen').then((m) => ({ default: m.RulesScreen })));
@@ -28,6 +29,7 @@ export default function App() {
   })();
   return (
     <>
+      <Backdrop />
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>

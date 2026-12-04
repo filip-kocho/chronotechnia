@@ -123,14 +123,14 @@ export function GameScreen({ game }: { game: GameState }) {
 
   return (
     <div className="mx-auto flex max-w-[1760px] flex-col gap-3 px-4 py-3">
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-2xl tracking-[0.3em] text-brass-100">CHRONOTECHNIA</h1>
+      <header className="game-header flex flex-wrap items-center gap-3 pb-2">
+        <h1 className="gilded font-display text-2xl font-bold tracking-[0.3em]">CHRONOTECHNIA</h1>
         <span className="hidden text-xs italic text-slate-400 2xl:inline">History is not written. It is forged.</span>
         <div className="flex items-center gap-2" title={`Temporal Restoration ${game.temporalRestoration} of ${game.config.trTarget}: reaching it starts the final round`}>
           <span className="font-display text-xs tracking-widest text-violet-200">TR</span>
           <div className="h-2 w-40 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={game.config.trTarget} aria-valuenow={game.temporalRestoration} aria-label="Temporal Restoration">
             <div
-              className="h-full bg-gradient-to-r from-violet-500 to-amber-300 transition-all duration-700"
+              className="tr-fill h-full bg-gradient-to-r from-violet-500 to-amber-300 transition-all duration-700"
               style={{ width: `${Math.min(100, (100 * game.temporalRestoration) / game.config.trTarget)}%` }}
             />
           </div>

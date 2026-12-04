@@ -57,7 +57,7 @@ export function SimulationLabScreen() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-display text-3xl tracking-[0.3em] text-brass-100">SIMULATION LAB</h1>
+        <h1 className="gilded font-display text-3xl font-bold tracking-[0.3em]">SIMULATION LAB</h1>
         <button className="btn-secondary" onClick={() => setScreen('menu')}>
           Back
         </button>

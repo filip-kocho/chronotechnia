@@ -269,3 +269,254 @@ svg [tabindex]:focus-visible {
     animation: none;
   }
 }
+
+/* ───────────────────────── Artistic layer (designer request 2026-12-04) ───────────────────────── */
+
+/* The living night sky behind every screen. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.backdrop-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(3, 5, 12, 0.75) 100%);
+}
+#main-content {
+  position: relative;
+  z-index: 1;
+}
+.star {
+  animation: twinkle 5s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+.backdrop-turn,
+.as-turn {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: spin 120s linear infinite;
+}
+.backdrop-drift {
+  animation: drift 38s ease-in-out infinite alternate;
+}
+.backdrop-drift-b {
+  animation-duration: 52s;
+}
+@keyframes drift {
+  to {
+    transform: translate(-40px, 25px) scale(1.06);
+  }
+}
+.as-breathe {
+  animation: breathe 4.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.12);
+    filter: brightness(1.25);
+  }
+}
+.astrolabe {
+  filter: drop-shadow(0 0 28px rgba(217, 184, 102, 0.25)) drop-shadow(0 18px 30px rgba(0, 0, 0, 0.6));
+}
+
+/* Gilded, engraved display type. */
+.gilded {
+  background: linear-gradient(180deg, #fff6d8 0%, #f0d897 38%, #c79b45 62%, #f3e2b0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 18px rgba(217, 184, 102, 0.18));
+}
+
+/* An ornamental divider: hairline ─ ✦ ─ hairline. */
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #d9b866;
+  font-size: 11px;
+}
+.ornament::before,
+.ornament::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, rgba(217, 184, 102, 0.7));
+}
+.ornament::after {
+  background: linear-gradient(90deg, rgba(217, 184, 102, 0.7), transparent);
+}
+
+/* Panels: a brass hairline inside, filigree corner brackets and a soft top sheen. */
+.panel {
+  --c: rgba(217, 184, 102, 0.55);
+  background-image:
+    linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
+    linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
+    linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
+    linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 120px);
+  background-repeat: no-repeat;
+  background-size:
+    16px 1px, 1px 16px, 16px 1px, 1px 16px,
+    16px 1px, 1px 16px, 16px 1px, 1px 16px,
+    100% 100%;
+  background-position:
+    left 7px top 7px, left 7px top 7px,
+    right 7px top 7px, right 7px top 7px,
+    left 7px bottom 7px, left 7px bottom 7px,
+    right 7px bottom 7px, right 7px bottom 7px,
+    0 0;
+  box-shadow:
+    inset 0 0 0 1px rgba(217, 184, 102, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 18px 40px -18px rgba(0, 0, 0, 0.85);
+}
+
+/* Buttons: a gold leaf primary with a light sweep; brass-edged secondaries. */
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.6),
+    inset 0 -2px 0 rgba(90, 60, 10, 0.35),
+    0 6px 18px -6px rgba(217, 184, 102, 0.55);
+  letter-spacing: 0.04em;
+}
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.7s ease;
+}
+.btn-primary:hover:not(:disabled)::after {
+  transform: translateX(120%);
+}
+.btn-secondary {
+  border-color: rgba(217, 184, 102, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+}
+.btn-secondary:hover:not(:disabled) {
+  border-color: rgba(217, 184, 102, 0.55);
+  box-shadow: 0 0 14px -4px rgba(217, 184, 102, 0.45);
+  color: #f3e2b0;
+}
+.btn-icon {
+  border-color: rgba(217, 184, 102, 0.18);
+  transition: all 0.2s;
+}
+.btn-icon:hover {
+  border-color: rgba(217, 184, 102, 0.6);
+  color: #f3e2b0;
+  box-shadow: 0 0 10px -3px rgba(217, 184, 102, 0.5);
+}
+
+/* The board: a halo of light and a slow ring of brass marks around the machine. */
+.board-stage {
+  position: relative;
+}
+.board-stage::before {
+  content: '';
+  position: absolute;
+  inset: -5%;
+  z-index: -1;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(143, 114, 214, 0.18) 0%, rgba(217, 184, 102, 0.1) 45%, transparent 70%);
+}
+.board-stage::after {
+  content: '';
+  position: absolute;
+  inset: -1.6%;
+  z-index: -1;
+  border-radius: 9999px;
+  border: 1px dashed rgba(217, 184, 102, 0.28);
+  animation: spin 240s linear infinite;
+}
+
+/* Rules: gilded headings with an underline flourish. */
+.rules h2 {
+  background: linear-gradient(180deg, #fff6d8, #d9b866);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 6px;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, rgba(217, 184, 102, 0.7), transparent 60%) 1;
+}
+.rules h3 {
+  @apply mt-3 mb-1 font-display text-sm tracking-widest text-brass-200;
+}
+
+::selection {
+  background: rgba(217, 184, 102, 0.35);
+  color: #fff;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 184, 102, 0.35) transparent;
+}
+
+/* Title screen: the emblem and the menu rise into place. */
+.menu-rise {
+  animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.menu-rise-2 {
+  animation-delay: 0.18s;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+/* Game header: a gilded rule beneath it, and a light running along the Temporal Restoration bar. */
+.game-header {
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, rgba(217, 184, 102, 0.55) 20%, rgba(217, 184, 102, 0.55) 80%, transparent) 1;
+}
+.tr-fill {
+  position: relative;
+  box-shadow: 0 0 10px rgba(233, 207, 138, 0.55);
+  overflow: hidden;
+}
+.tr-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  width: 40%;
+  animation: tr-shine 3.2s ease-in-out infinite;
+}
+@keyframes tr-shine {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+/* Icons inside running rules text sit on the line, not below it. */
+.rules li > svg,
+.rules p > svg,
+.rules td > svg {
+  display: inline-block;
+  vertical-align: -2px;
+}
