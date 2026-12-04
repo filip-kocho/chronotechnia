@@ -1,0 +1,631 @@
+import { selectedSymbols } from '../../game/engine/EnhancementEngine';
+import { PROJECT_DECK_OF } from '../../game/types/cards';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { ACTIONS, SEGMENTS, SEGMENT_BY_ID, SPACES, specializationOf } from '../../game/data/board';
+import { RING_STEP_DEG, ringSteps, selectedGate } from '../../game/engine/RotationEngine';
+import { GATE_IDS, type Timeline, type WorkerSpaceDef } from '../../game/types/board';
+import type { GameState, Worker } from '../../game/types/game';
+import { annularSector, polar, textArc } from '../../game/utils/geometry';
+import { previewAction } from '../../game/engine/ActionEngine';
+import type { Profession, SegmentDef, Specialization } from '../../game/types/board';
+import { CircleDot, UserPlus, Users, type LucideIcon, Hand } from 'lucide-react';
+import { CATEGORY_COLOR, CATEGORY_ICON } from '../cards/cardIcons';
+import { actionLabelParts, type LabelPart } from './actionSymbols';
+import { GATE_GLYPH, GATE_NAME, PROFESSION_COLOR, PROFESSION_ICON, PROFESSION_LABEL, ResourceIcon, GAIN_COLOR, PAY_COLOR } from '../ui/icons';
+import type { PileKey } from '../../game/types/resources';
+import type { RuleConfig } from '../../game/rules/config';
+import { OriginPortal } from './OriginPortal';
+import { WorkerPiece } from './WorkerPiece';
+
+export interface BoardInteraction {
+  /** Board spaces the selected worker (or any worker) may legally move to. */
+  legalSpaces: Set<string>;
+  /** Workers of the active player that have at least one legal move. */
+  movableWorkers: Set<string>;
+  selectedWorkerId: string | null;
+  /** The selected worker may return through Origin. */
+  canReturn: boolean;
+  showIds: boolean;
+  onSpace: (spaceId: string) => void;
+  onWorker: (workerId: string) => void;
+  onOrigin: () => void;
+}
+
+interface RingStyle {
+  r0: number;
+  r1: number;
+  label: number;
+  spaces: number;
+  fills: [string, string];
+  stroke: string;
+  labelColor: string;
+}
+
+const RINGS: Record<Timeline, RingStyle> = {
+  past: { r0: 330, r1: 448, label: 429, spaces: 377, fills: ['#3a2c1e', '#33271b'], stroke: '#a67c3d', labelColor: '#e7c486' },
+  present: { r0: 222, r1: 322, label: 304, spaces: 261, fills: ['#1d3140', '#192b38'], stroke: '#5f93b5', labelColor: '#a9d3ef' },
+  future: { r0: 112, r1: 214, label: 197, spaces: 152, fills: ['#2b2145', '#251c3c'], stroke: '#8f72d6', labelColor: '#cdbcff' },
+};
+
+const TIMELINE_NAME: Record<Timeline, string> = { past: 'PAST', present: 'PRESENT', future: 'FUTURE' };
+const RING_TRANSITION = 'transform 1100ms cubic-bezier(0.45, 0.05, 0.2, 1)';
+
+export const MainBoard = memo(function MainBoard({ game, ui }: { game: GameState; ui: BoardInteraction }) {
+  const active = game.players[game.currentPlayer]!;
+  const gateTile = selectedGate(active);
+  // An Enhancement tile with several Gates (α | β …) selects all of them: every one lights up.
+  const selectedGates = new Set(
+    selectedSymbols(game, game.currentPlayer, 'gate')
+      .map((g) => GATE_IDS.indexOf(g as (typeof GATE_IDS)[number]))
+      .filter((i) => i >= 0),
+  );
+  const workersBySpace = new Map<string, Worker>();
+  for (const w of game.workers) if (w.location.zone === 'board') workersBySpace.set(w.location.spaceId, w);
+
+  return (
+    <svg viewBox="-524 -524 1048 1048" className="h-full w-full select-none" role="img" aria-label="Chronotechnia main board">
+      <defs>
+        <radialGradient id="board-bg" r="0.5">
+          <stop offset="0%" stopColor="#141a2e" />
+          <stop offset="85%" stopColor="#0d1222" />
+          <stop offset="100%" stopColor="#070a14" />
+        </radialGradient>
+        <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#e9cf8a" />
+          <stop offset="50%" stopColor="#b08d3c" />
+          <stop offset="100%" stopColor="#6e5420" />
+        </linearGradient>
+        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="5" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        {/* Ring textures (Phase 6 artwork): etched hatching for the Past, blueprint grid for the Present. */}
+        <pattern id="tex-past" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+          <line x1="0" y1="0" x2="0" y2="14" stroke="#e7c486" strokeWidth="1" opacity="0.07" />
+        </pattern>
+        <pattern id="tex-present" width="22" height="22" patternUnits="userSpaceOnUse">
+          <path d="M 22 0 L 0 0 0 22" fill="none" stroke="#a9d3ef" strokeWidth="0.8" opacity="0.08" />
+        </pattern>
+      </defs>
+
+      {/* Geared rim */}
+      <g pointerEvents="none" aria-hidden>
+        {Array.from({ length: 72 }, (_, i) => {
+          const a = i * 5;
+          const r0 = 512;
+          const r1 = 519;
+          return <path key={i} d={annularSector(r0, r1, a - 1.3, a + 1.3)} fill="#8a6a2a" opacity={0.9} />;
+        })}
+      </g>
+      <circle r={516} fill="url(#board-bg)" stroke="url(#brass)" strokeWidth={6} />
+      <circle r={449} fill="none" stroke="#e9cf8a" strokeOpacity={0.12} strokeWidth={1} pointerEvents="none" />
+
+      <GateRing selected={selectedGates} />
+      {/* Engraved degree ticks on the Gate band */}
+      <g pointerEvents="none" aria-hidden opacity={0.35}>
+        {Array.from({ length: 120 }, (_, i) => {
+          const a = i * 3;
+          const p0 = polar(i % 5 === 0 ? 452 : 454, a);
+          const p1 = polar(458, a);
+          return <line key={i} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#e9cf8a" strokeWidth={i % 5 === 0 ? 1.2 : 0.6} />;
+        })}
+      </g>
+
+      {(['past', 'present', 'future'] as const).map((tl) => (
+        <Ring key={tl} timeline={tl} game={game} ui={ui} workersBySpace={workersBySpace} />
+      ))}
+
+      {/* Fixed Gate-boundary guides, above the rings so alignment is always readable. */}
+      <g pointerEvents="none" opacity={0.45}>
+        {GATE_IDS.map((_, i) => {
+          const a = i * RING_STEP_DEG - RING_STEP_DEG / 2;
+          const p0 = polar(112, a);
+          const p1 = polar(456, a);
+          return <line key={i} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#e9cf8a" strokeWidth={1.5} strokeDasharray="2 6" />;
+        })}
+      </g>
+
+      <OriginPortal game={game} highlighted={ui.canReturn} originSelected={gateTile === 'origin'} onClick={ui.onOrigin} />
+    </svg>
+  );
+});
+
+function GateRing({ selected }: { selected: Set<number> }) {
+  return (
+    <g>
+      {GATE_IDS.map((g, i) => {
+        const a0 = i * RING_STEP_DEG - RING_STEP_DEG / 2;
+        const a1 = i * RING_STEP_DEG + RING_STEP_DEG / 2;
+        const sel = selected.has(i);
+        const flip = false; // designer 2026-12-02: text bottoms face the board centre everywhere
+        return (
+          <g key={g}>
+            <path
+              d={annularSector(454, 510, a0 + 0.6, a1 - 0.6)}
+              fill={sel ? '#5a4517' : '#1a1810'}
+              stroke={sel ? '#f3d27a' : '#7a6332'}
+              strokeWidth={sel ? 3 : 1.5}
+              filter={sel ? 'url(#glow)' : undefined}
+            >
+              <title>{`Gate ${GATE_NAME[g]} (fixed)${sel ? ' — selected by the active player' : ''}`}</title>
+            </path>
+            <path id={`gate-arc-${i}`} d={textArc(482, a0, a1, flip)} fill="none" />
+            <text fontFamily="Cinzel, serif" fontSize={22} fill={sel ? '#fff1c4' : '#d9b866'} letterSpacing={3} dominantBaseline="middle">
+              <textPath href={`#gate-arc-${i}`} startOffset="50%" textAnchor="middle">
+                {`${GATE_GLYPH[g]}  ${GATE_NAME[g].toUpperCase()}`}
+              </textPath>
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function Ring({
+  timeline,
+  game,
+  ui,
+  workersBySpace,
+}: {
+  timeline: Timeline;
+  game: GameState;
+  ui: BoardInteraction;
+  workersBySpace: Map<string, Worker>;
+}) {
+  const st = RINGS[timeline];
+  // The active player's selected profession: their workers of it glow like the selected Gate.
+  // All professions the selected Profession sector gives (an Enhancement tile may give several).
+  const selProf = new Set(selectedSymbols(game, game.currentPlayer, 'profession') as Profession[]);
+  const steps = ringSteps(game, timeline);
+  const rotation = steps * RING_STEP_DEG;
+  const segments = SEGMENTS.filter((s) => s.timeline === timeline);
+  const spaces = SPACES.filter((s) => s.timeline === timeline);
+
+  return (
+    <g style={{ transform: `rotate(${rotation}deg)`, transition: RING_TRANSITION }} data-ring={timeline}>
+      {segments.map((seg, i) => {
+        const a0 = seg.startDeg;
+        const a1 = seg.startDeg + seg.widthDeg;
+        const action = ACTIONS[seg.actionId];
+        // One label per action; a double Future sector (RD-68) carries one name stretched across it.
+        const groups = new Map<string, string[]>();
+        for (const sid of seg.spaceIds) {
+          const k = SPACES.find((sp) => sp.id === sid)?.discipline ?? seg.id;
+          groups.set(k, [...(groups.get(k) ?? []), sid]);
+        }
+        const labels = [...groups.values()].map((ids, k, all) => ({
+          key: all.length > 1 ? `${seg.id}-${k}` : seg.id,
+          a0: a0 + (k * seg.widthDeg) / all.length,
+          a1: a0 + ((k + 1) * seg.widthDeg) / all.length,
+          ids,
+        }));
+        return (
+          <g key={seg.id}>
+            <path d={annularSector(st.r0, st.r1, a0, a1)} fill={st.fills[i % 2]} stroke={st.stroke} strokeWidth={2}>
+              <title>{`${TIMELINE_NAME[timeline]} · ${seg.id} ${seg.name}
+${action.summary}`}</title>
+            </path>
+            {timeline !== 'future' && (
+              <path d={annularSector(st.r0, st.r1, a0, a1)} fill={`url(#tex-${timeline})`} pointerEvents="none" />
+            )}
+            {labels.map((l) => (
+              <ActionLabel key={l.key} id={l.key} a0={l.a0} a1={l.a1} r={st.label} name={sectorName(seg, l.ids)} parts={actionLabelParts(seg, game.config, l.ids)} color={st.labelColor} />
+            ))}
+          </g>
+        );
+      })}
+
+      {segments.map((seg) => seg.basin && <OutpostBasin key={`basin-${seg.id}`} basin={seg.basin} r={st.spaces} game={game} segmentId={seg.id} />)}
+      {timeline === 'future' && <Starfield r0={st.r0} r1={st.r1} />}
+      {spaces.map((space) => (
+        <Space key={space.id} space={space} r={st.spaces} ui={ui} worker={workersBySpace.get(space.id)} game={game} rotation={rotation} selProf={selProf} />
+      ))}
+    </g>
+  );
+}
+
+/** Deterministic faint stars inside the Future band (decorative; rotates with the ring). */
+const STARS = Array.from({ length: 70 }, (_, i) => {
+  const a = (i * 137.508) % 360; // golden-angle spread
+  const t = ((i * 7919) % 97) / 97;
+  return { a, t, s: 0.6 + ((i * 31) % 10) / 10 };
+});
+function Starfield({ r0, r1 }: { r0: number; r1: number }) {
+  return (
+    <g pointerEvents="none" aria-hidden>
+      {STARS.map((st, i) => {
+        const p = polar(r0 + 8 + st.t * (r1 - r0 - 16), st.a);
+        return <circle key={i} cx={p.x} cy={p.y} r={st.s} fill="#e6dcff" opacity={0.18 + st.t * 0.3} />;
+      })}
+    </g>
+  );
+}
+
+function spotSpecialization(space: WorkerSpaceDef): Specialization {
+  const mark = space.preferred ?? space.secondary;
+  return mark ? specializationOf(space, mark) : 'neutral';
+}
+
+/** Worker icon inside a spot: the profession allowed there, or "any worker" on a neutral spot (RD-44 / RD-52). */
+function SpotWorker({ space }: { space: WorkerSpaceDef }) {
+  const prof = space.preferred ?? space.secondary;
+  if (!prof) return <Users x={-9} y={-9} width={18} height={18} color="#9aa3b5" strokeWidth={2} pointerEvents="none" />;
+  const Icon = PROFESSION_ICON[prof];
+  return <Icon x={-11} y={-11} width={22} height={22} color={PROFESSION_COLOR[prof]} strokeWidth={2.3} pointerEvents="none" />;
+}
+
+const EM = ' ';
+const ICON_FONT = 17; // an em space at this size leaves room for one inline icon
+
+/**
+ * Sector label: the action name, then the action written with symbols and its capacity per spot
+ * (e.g. "MATERIAL RECOVERY : GAIN 4/3/2/2/2 ▣"). Icons sit in em-space gaps of the text; their
+ * places are read from the laid-out text, and the whole label shrinks if it would overrun its sector.
+ */
+function SectorLabel({ id, a0, a1, r, name, parts: allParts, fontSize, flip, color, onOverflow }: {
+  id: string; a0: number; a1: number; r: number; name: string; parts: LabelPart[]; fontSize: number; flip: boolean; color: string;
+  /** Called instead of shrinking when the label does not fit on its arc. */
+  onOverflow?: () => void;
+}) {
+  const parts = allParts.filter((p): p is Exclude<LabelPart, { br: true }> => !('br' in p));
+  const textRef = useRef<SVGTextElement>(null);
+  const [scale, setScale] = useState(1);
+  const [spots, setSpots] = useState<{ x: number; y: number; deg: number }[] | null>(null);
+  const key = name + parts.map((p) => ('text' in p ? p.text : '◆')).join('');
+
+  // Character index of each icon gap inside the whole <text>.
+  const iconChars: number[] = [];
+  let n = name.length;
+  for (const p of parts) {
+    if ('text' in p) n += p.text.length;
+    else iconChars.push(n++);
+  }
+
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el || typeof el.getStartPositionOfChar !== 'function') return;
+    const avail = (r * (a1 - a0 - 3) * Math.PI) / 180;
+    const w = el.getComputedTextLength();
+    if (w > avail && onOverflow) {
+      onOverflow();
+      return;
+    }
+    if (w > avail && scale > 0.55) {
+      setScale((s) => Math.max(0.55, (s * avail) / w));
+      return;
+    }
+    try {
+      setSpots(
+        iconChars.map((ci) => {
+          const p0 = el.getStartPositionOfChar(ci);
+          const p1 = el.getEndPositionOfChar(ci);
+          const deg = (Math.atan2((p0.x + p1.x) / 2, -(p0.y + p1.y) / 2) * 180) / Math.PI;
+          return { ...polar(r, deg), deg };
+        }),
+      );
+    } catch {
+      setSpots(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, fontSize, flip, scale, r, a0, a1]);
+
+  const fs = fontSize * scale;
+  const iconSize = ICON_FONT * scale * 0.95;
+  return (
+    <g pointerEvents="none">
+      <path id={`arc-${id}`} d={textArc(r, a0 + 1, a1 - 1, flip)} fill="none" />
+      <text ref={textRef} fontFamily="Cinzel, serif" fontSize={fs} fontWeight={700} fill={color} letterSpacing={1.1 * scale} dominantBaseline="middle">
+        <textPath href={`#arc-${id}`} startOffset="50%" textAnchor="middle">
+          {name}
+          {parts.map((p, k) =>
+            'text' in p ? (
+              <tspan key={k} fontWeight={600} fill="#f2ead7" fontSize={fs * 0.92}>
+                {/* Numbers and brackets in a monospace face: Cinzel's "1" reads as "I". */}
+                {p.text.split(/([0-9/[\]()→−+]+)/).map((run, j) =>
+                  j % 2 ? (
+                    <tspan key={j} fontFamily="JetBrains Mono, monospace" fontWeight={500} letterSpacing={0}>
+                      {run}
+                    </tspan>
+                  ) : (
+                    run
+                  ),
+                )}
+              </tspan>
+            ) : (
+              <tspan key={k} fontSize={ICON_FONT * scale} letterSpacing={0}>
+                {EM}
+              </tspan>
+            ),
+          )}
+        </textPath>
+      </text>
+      {spots &&
+        parts
+          .filter((p): p is Extract<LabelPart, { icon: unknown }> => !('text' in p))
+          .map((p, k) => {
+            const at = spots[k];
+            if (!at) return null;
+            const Icon = p.icon;
+            return (
+              <g key={k} transform={`translate(${at.x} ${at.y}) rotate(${flip ? at.deg + 180 : at.deg})`} data-label-icon>
+                <Icon x={-iconSize / 2} y={-iconSize / 2} width={iconSize} height={iconSize} color={p.color} strokeWidth={2.3} />
+              </g>
+            );
+          })}
+    </g>
+  );
+}
+
+/** Font size of every action label (designer request 2026-12-04: all as on Excavation). */
+const LABEL_FONT = 13;
+
+/**
+ * An action label at full size. If it does not fit its arc on one line it wraps onto two (designer request
+ * 2026-12-04) instead of shrinking: at the label's `br` mark (e.g. before "/ LICENSE" or "OR RECRUIT"), else
+ * after the sector name.
+ */
+function ActionLabel({ id, a0, a1, r, name, parts, color }: { id: string; a0: number; a1: number; r: number; name: string; parts: LabelPart[]; color: string }) {
+  // Wrapped for this exact text only: a changed label is measured on one line again.
+  const key = name + parts.map((p) => ('text' in p ? p.text : 'br' in p ? '|' : '◆')).join('');
+  const [wrapped, setWrapped] = useState<string | null>(null);
+  if (wrapped !== key) {
+    return <SectorLabel id={id} a0={a0} a1={a1} r={r} name={name} parts={parts} fontSize={LABEL_FONT} flip={false} color={color} onOverflow={() => setWrapped(key)} />;
+  }
+  let cut = parts.findIndex((p) => 'br' in p);
+  let rest: LabelPart[];
+  if (cut >= 0) rest = parts.slice(cut + 1);
+  else {
+    // After the name and its ":".
+    cut = parts.length && 'text' in parts[0]! && /^\s*:/.test(parts[0].text) ? 1 : 0;
+    rest = parts.slice(cut);
+  }
+  const head = parts.slice(0, cut).filter((p) => !('br' in p));
+  // Line 2 drops a leading " / " separator.
+  if (rest[0] && 'text' in rest[0]) rest = [{ text: rest[0].text.replace(/^\s*\/\s*/, '').replace(/^\s+/, '') }, ...rest.slice(1)];
+  return (
+    <g>
+      <SectorLabel id={id} a0={a0} a1={a1} r={r + 8} name={name} parts={head} fontSize={LABEL_FONT} flip={false} color={color} />
+      <SectorLabel id={`${id}-2`} a0={a0} a1={a1} r={r - 8} name="" parts={rest} fontSize={LABEL_FONT} flip={false} color={color} />
+    </g>
+  );
+}
+
+/** Sector name without its ID; narrow Past sectors keep their last word, Future sectors the Project deck they draw (RD-64). */
+function sectorName(seg: SegmentDef, spaceIds: string[]): string {
+  const upper = seg.name.toUpperCase();
+  let out = upper;
+  if (seg.timeline === 'future') {
+    const d = SPACES.find((sp) => sp.id === spaceIds[0])?.discipline;
+    out = d ? `${PROJECT_DECK_OF[d].toUpperCase()} PROJECT` : upper;
+  } else if (seg.widthDeg < 40) out = upper.split(' ').slice(-1)[0]!;
+  return out.replace(/ /g, ' ') + ' ';
+}
+
+/** RD-73: greyish fill of the hand spots (they take their sector's basin). */
+export const HAND_FILL = '#3b3f4a';
+
+/** RD-59: light purple fill of Future spots whose action is forfeit (counter 0); the Portal uses it too. */
+export const FORFEIT_FILL = '#4d3f80';
+
+/** Plain-text summary of a spot's own bonus (RD-60), for its tooltip. */
+function bonusText(space: WorkerSpaceDef): string | null {
+  const b = space.bonus;
+  if (!b) return null;
+  const parts = [
+    b.materials && `+${b.materials} Materials`,
+    b.knowledge && `+${b.knowledge} Knowledge`,
+    b.credits && `+${b.credits} Credits`,
+    b.energy && `+${b.energy} Energy`,
+    b.artifact && `+${b.artifact} random Artifact`,
+    b.mastery && `+${b.mastery} random Mastery`,
+    b.worker && `+${b.worker} free worker(s) of your choice`,
+    b.removeTf && `remove ${b.removeTf} TF`,
+  ].filter(Boolean);
+  return parts.length ? `Spot bonus: ${parts.join(', ')}` : null;
+}
+
+/** One extra on a spot's rim: a resource / Fracture, or a card, worker or Origin symbol. */
+type Extra = { kind?: PileKey; icon?: LucideIcon; color?: string; paid: boolean; arrow?: boolean };
+
+/**
+ * What a spot itself adds or charges besides its action (RD-59 / RD-60): Fractures gained, resource / card /
+ * worker bonuses, Fractures removed, the M1 / M2 discount (one icon per point) or surcharge, and the quick
+ * Origin return.
+ */
+function spotExtras(space: WorkerSpaceDef, config: RuleConfig): Extra[] {
+  const out: Extra[] = Array.from({ length: space.tf }, () => ({ kind: 'tf' as const, paid: false }));
+  const b = space.bonus ?? {};
+  for (const k of ['materials', 'knowledge', 'credits', 'energy'] as const) for (let i = 0; i < (b[k] ?? 0); i++) out.push({ kind: k, paid: false });
+  for (let i = 0; i < (b.artifact ?? 0); i++) out.push({ icon: CATEGORY_ICON.artifact, color: CATEGORY_COLOR.artifact, paid: false });
+  for (let i = 0; i < (b.mastery ?? 0); i++) out.push({ icon: CATEGORY_ICON.mastery, color: CATEGORY_COLOR.mastery, paid: false });
+  for (let i = 0; i < (b.worker ?? 0); i++) out.push({ icon: UserPlus, color: '#9fd0a8', paid: false });
+  for (let i = 0; i < (b.removeTf ?? 0); i++) out.push({ kind: 'tf', paid: true });
+  const action = SEGMENT_BY_ID.get(space.segmentId)!.actionId;
+  if (action === 'M1' || action === 'M2') {
+    const d = space.value ?? config.marketDiscount[spotSpecialization(space)];
+    const kind: PileKey = action === 'M1' ? 'knowledge' : 'materials';
+    for (let i = 0; i < Math.abs(d); i++) out.push({ kind, paid: d < 0 });
+  }
+  if (space.quickReturn) out.push({ icon: CircleDot, color: '#f3d27a', paid: false, arrow: false });
+  // RD-73: the hand spot takes the sector's basin.
+  if (space.takeBasin) out.push({ icon: Hand, color: '#e8c89a', paid: false, arrow: false });
+  return out;
+}
+
+/**
+ * Icons centred on the spot's rim, from the upper right going clockwise. Each carries a small arrow beside
+ * it: green up = gained, red down = paid / lost. The quick Origin symbol has no arrow.
+ */
+function SpotExtras({ space, r, config }: { space: WorkerSpaceDef; r: number; config: RuleConfig }) {
+  const extras = spotExtras(space, config);
+  if (!extras.length) return null;
+  const step = extras.length > 4 ? 32 : 40;
+  return (
+    <g pointerEvents="none">
+      {extras.map((e, k) => {
+        const p = polar(r, 45 + k * step);
+        const Icon = e.icon;
+        return (
+          <g key={k} transform={`translate(${p.x} ${p.y})`}>
+            {/* dark halos keep icon and arrow readable over the rim */}
+            {e.kind ? (
+              <>
+                <ResourceIcon kind={e.kind} size={14} x={-9} y={-7} color="#0b0f1c" strokeWidth={5} />
+                <ResourceIcon kind={e.kind} size={14} x={-9} y={-7} />
+              </>
+            ) : Icon ? (
+              <>
+                <Icon x={-9} y={-7} width={14} height={14} color="#0b0f1c" strokeWidth={5} />
+                <Icon x={-9} y={-7} width={14} height={14} color={e.color} strokeWidth={2.4} />
+              </>
+            ) : null}
+            {e.arrow !== false && (
+              <path
+                d={e.paid ? 'M10 7.5 15.5 -3.5H4.5Z' : 'M10 -6.5 15.5 4.5H4.5Z'}
+                fill={e.paid ? PAY_COLOR : GAIN_COLOR}
+                stroke="#0b0f1c"
+                strokeWidth={1.6}
+                strokeLinejoin="round"
+              />
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function Space({
+  space,
+  r,
+  ui,
+  worker,
+  game,
+  rotation: _rotation,
+  selProf,
+}: {
+  space: WorkerSpaceDef;
+  r: number;
+  ui: BoardInteraction;
+  worker: Worker | undefined;
+  game: GameState;
+  rotation: number;
+  selProf: Set<Profession>;
+}) {
+  const p = polar(r, space.baseAngle);
+  const legal = ui.legalSpaces.has(space.id);
+  const spec = space.preferred ? 'preferred' : space.secondary ? 'secondary' : null;
+  const effect = previewAction(game, space, spotSpecialization(space));
+  // One grey for every spot; the line tells the kind: bold = preferred, normal = secondary, dashed = neutral.
+  const ringColor = '#8a8f9c';
+  const tip = [
+    `${space.id}${space.discipline ? ` · ${PROJECT_DECK_OF[space.discipline]} Projects` : ''} — ${SEGMENT_BY_ID.get(space.segmentId)!.name}`,
+    effect,
+    space.preferred ? `Preferred: ${PROFESSION_LABEL[space.preferred]}` : null,
+    space.secondary ? `Secondary: ${PROFESSION_LABEL[space.secondary]}` : null,
+    !spec ? 'Any profession (neutral reward)' : 'Only the marked profession(s) may use this space',
+    space.tf ? `+${space.tf} Temporal Fracture when occupied` : null,
+    bonusText(space),
+    space.quickReturn ? 'Quick Origin: the worker returns to the Lab right away' : null,
+    space.takeBasin ? 'Hand spot: takes everything in this sector\'s basin' : null,
+    legal ? 'Legal destination — click to move' : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const onActivate = () => legal && ui.onSpace(space.id);
+  // The bottom of every spot glyph faces the centre of the board (designer 2026-12-02).
+  const facing = space.baseAngle;
+  const upright = { transform: `translate(${p.x}px, ${p.y}px) rotate(${facing}deg)`, transition: RING_TRANSITION };
+
+  return (
+    <g>
+      <g style={upright}>
+        <circle
+          r={legal ? 23 : 20}
+          fill={legal ? '#123a3f' : space.timeline === 'future' && space.value === 0 ? FORFEIT_FILL : space.takeBasin ? HAND_FILL : '#0e1220'}
+          stroke={legal ? '#6ff2e0' : ringColor}
+          strokeWidth={legal ? 3 : spec === 'preferred' ? 3.2 : 1.5}
+          strokeDasharray={!legal && !spec ? '4 3' : undefined}
+          filter={legal ? 'url(#glow)' : undefined}
+          className={legal ? 'legal-pulse cursor-pointer' : undefined}
+          onClick={onActivate}
+          tabIndex={legal ? 0 : -1}
+          role={legal ? 'button' : undefined}
+          aria-label={legal ? `Move to ${space.id}` : undefined}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onActivate()}
+        >
+          <title>{tip}</title>
+        </circle>
+        {/* Worker icon of the profession allowed on this spot (any worker on a neutral spot). */}
+        {!worker && !ui.showIds && <SpotWorker space={space} />}
+        {/* Spot extras centred on the rim: gained = plain icon, paid = icon in a circle (RD-59). */}
+        <SpotExtras space={space} r={legal ? 23 : 20} config={game.config} />
+        {ui.showIds && !worker && (
+          <text fontSize={9} fill="#9aa3b5" textAnchor="middle" dominantBaseline="central" pointerEvents="none" fontFamily="JetBrains Mono, monospace">
+            {space.id}
+          </text>
+        )}
+        {worker && (
+          <WorkerPiece
+            worker={worker}
+            color={game.players[worker.owner]!.color}
+            selected={ui.selectedWorkerId === worker.id}
+            highlight={worker.owner === game.currentPlayer && selProf.has(worker.profession)}
+            movable={ui.movableWorkers.has(worker.id)}
+            onClick={() => ui.onWorker(worker.id)}
+          />
+        )}
+      </g>
+    </g>
+  );
+}
+
+/**
+ * RD-72: the Lost Outpost basin — a bronze hollow following the sector's curve beside its spots. Each Gate wheel
+ * rotation adds 1 resource of the Gate it stops on; the contents sit in one row, their bottoms toward the board centre.
+ */
+function OutpostBasin({ basin, r, game, segmentId }: { basin: { startDeg: number; widthDeg: number }; r: number; game: GameState; segmentId: string }) {
+  // RD-73: Material Recovery / Ancient Archives hold one resource in a smaller basin.
+  const single = segmentId === 'P3' ? 'materials' : segmentId === 'P4' ? 'knowledge' : null;
+  const empty = { materials: 0, knowledge: 0, credits: 0, energy: 0, tf: 0 };
+  const pile = single ? { ...empty, [single]: game.board.basins?.[segmentId as 'P3' | 'P4'] ?? 0 } : (game.board.outpost ?? empty);
+  const half = single ? 22 : 34;
+  const keys = (['materials', 'knowledge', 'credits', 'energy', 'tf'] as const).filter((k) => pile[k] > 0);
+  const a0 = basin.startDeg + 2;
+  const a1 = basin.startDeg + basin.widthDeg - 2;
+  const mid = (a0 + a1) / 2;
+  // Facing the centre of the board, turned over in the lower half (as the sector labels).
+  const face = (a: number) => a; // bottoms toward the board centre
+  return (
+    <g pointerEvents="none">
+      <path d={annularSector(r - half, r + half, a0, a1)} fill="#8a5a2b" fillOpacity={0.5} stroke="#d9a86a" strokeWidth={2} strokeLinejoin="round" />
+      <path d={annularSector(r - half + 6, r + half - 6, a0 + 1.5, a1 - 1.5)} fill="#5e3b1a" fillOpacity={0.55} stroke="#b9854d" strokeOpacity={0.6} strokeWidth={1} />
+      <title>{`${single ? 'Basin' : 'Outpost basin'}: ${keys.length ? keys.map((k) => `${pile[k]} ${k}`).join(', ') : 'empty'}`}</title>
+      {keys.length === 0 ? (
+        <g transform={`translate(${polar(r, mid).x} ${polar(r, mid).y}) rotate(${face(mid)})`}>
+          <text textAnchor="middle" dominantBaseline="central" fontSize={single ? 10 : 12} fill="#e8c89a" opacity={0.7}>{single ? '0' : 'empty'}</text>
+        </g>
+      ) : (
+        // One row along the basin, each resource facing the centre of the board.
+        keys.map((k, i) => {
+          const step = Math.min(7, (a1 - a0 - 4) / keys.length);
+          const a = mid + (i - (keys.length - 1) / 2) * step;
+          const p = polar(r, a);
+          return (
+            <g key={k} transform={`translate(${p.x} ${p.y}) rotate(${face(a)})`}>
+              <text x={-3} textAnchor="end" dominantBaseline="central" fontSize={15} fontWeight={700} fill="#fbe7c4" stroke="#2a1a0a" strokeWidth={3} paintOrder="stroke">
+                {pile[k]}
+              </text>
+              <ResourceIcon kind={k} size={16} x={-1} y={-8} />
+            </g>
+          );
+        })
+      )}
+    </g>
+  );
+}

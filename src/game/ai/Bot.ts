@@ -1,0 +1,791 @@
+import { SEGMENT_BY_ID, getSpace } from "../data/board";
+import { getCard, getFacility, getMastery, getProject, getTechnology } from "../data/cards";
+import { nextStageName, ownedTypes, stageCost } from "../engine/ScientificDependencyEngine";
+import {
+  recruitOffer,
+  choiceKindFor,
+  exchangeRate,
+  spotTokenDiscount,
+} from "../engine/ActionEngine";
+import { canAfford } from "../engine/ResourceEngine";
+import { acquireOffers, decisionOptions, playableFromHand, tokenBlocked, tokenPrice, TOKEN_TYPES, type DecisionOption, type TokenHow } from "../engine/DecisionEngine";
+import {
+  getLegalMoves,
+  type MoveOption,
+  recalibrateOptions,
+} from "../engine/MovementEngine";
+import { scoreBreakdown } from "../engine/ScoringEngine";
+import { applyCommand } from "../engine/TurnEngine";
+import { PROFESSIONS, type Direction, type Mechanism } from "../types/board";
+import type { ActionChoice, Command, GameState, PlayerState } from "../types/game";
+import { RESOURCE_TYPES } from "../types/resources";
+
+/**
+ * Greedy one-ply heuristic player for playtesting and balance simulations (Phase 6).
+ * For every candidate rotation it tries every distinct legal move (and passing), resolves card
+ * decisions greedily, and keeps the turn whose resulting position evaluates best for itself.
+ * It does not model opponents. Deterministic: ties keep the first candidate.
+ */
+
+export interface BotWeights {
+  resource: number;
+  artifact: number;
+  technology: number;
+  facility: number;
+  facilityLevel2: number;
+  projectStage: number;
+  mastery: number;
+  masteryCharge: number;
+  worker: number;
+  /** Per distinct Artifact type owned. */
+  workerProgress: number;
+  enhancement: number;
+  /**
+   * Science planning ("smart" players, 0 = off): value cards by how much they complete the requirement links of
+   * the cards on offer and in hand — Artifact types for Technologies, Technology types for Facilities,
+   * Facility types for Projects — and keep Scientists ready in the Future for Projects that can develop.
+   */
+  science?: number;
+  /**
+   * Project planning (0 = off): work backwards from the Projects the player holds (hand or started) — the
+   * Facility types they need, the Technology types those Facilities need, the Artifact types those
+   * Technologies need — and value owning (or reserving) exactly those types.
+   */
+  projectPlan?: number;
+}
+
+/** Value share of a Technology / Facility whose type the player already owns. */
+const DUPLICATE_SHARE = 0.25;
+
+/** The earlier plain bot (no planning), kept for comparisons. */
+export const BASIC_WEIGHTS: BotWeights = {
+  resource: 0.35,
+  artifact: 1.2,
+  technology: 2.5,
+  facility: 3,
+  facilityLevel2: 1.5,
+  projectStage: 2.2,
+  mastery: 1,
+  masteryCharge: 0.4,
+  worker: 1.2,
+  workerProgress: 1,
+  enhancement: 1.5,
+};
+
+/**
+ * Every rotation up to 4 notches in both directions. Under the two-wheel movement rule (RD-48/RD-50)
+ * a move needs both wheels aligned, so paid multi-notch turns are often the only way to act;
+ * unaffordable ones are rejected by the engine and skipped.
+ */
+const ROTATIONS: {
+  mechanism: Mechanism;
+  direction: Direction;
+  notches: number;
+}[] = (["gate", "profession", "future"] as const).flatMap((mechanism) =>
+  (["cw", "ccw"] as const).flatMap((direction) =>
+    [1, 2, 3, 4, 5, 6].map((notches) => ({ mechanism, direction, notches })),
+  ),
+);
+
+/** Position value for player `pi` (higher is better). */
+export function evaluate(
+  state: GameState,
+  pi: number,
+  w: BotWeights = DEFAULT_WEIGHTS,
+): number {
+  const p = state.players[pi]!;
+  let v = scoreBreakdown(state, pi).total;
+  // Machine Fractures on this player's own wheel sectors (and a share of the Portal) will be collected
+  // as personal Fractures later, so they count against the position now (passing puts them there).
+  const wheelTf = [...p.gateWheel.sectors, ...p.professionWheel.sectors].reduce(
+    (n, x) => n + x.settled.tf + x.fresh.tf,
+    0,
+  );
+  const portalTf = state.board.portal.settled.tf + state.board.portal.fresh.tf;
+  v -= (wheelTf * 0.7 + portalTf * 0.4) * state.config.tfPenaltyPerFracture;
+  for (const k of RESOURCE_TYPES)
+    v += Math.min(p.inventory[k], 12) * w.resource;
+  v += p.assets.artifacts.length * w.artifact;
+  // Designer request 2026-12-04: a second Technology / Facility of a type already owned adds little (its type
+  // opens nothing new) — Artifacts are exempt. Bots take a token for a type they need instead.
+  const seenT = new Set<string>();
+  for (const id of p.assets.technologies) {
+    const t = getTechnology(id).type;
+    v += seenT.has(t) ? DUPLICATE_SHARE * w.technology : w.technology;
+    seenT.add(t);
+  }
+  const seenF = new Set<string>();
+  for (const f of p.assets.facilities) {
+    const t = getFacility(f.id).type;
+    v += (seenF.has(t) ? DUPLICATE_SHARE * w.facility : w.facility) + (f.level === 2 ? w.facilityLevel2 : 0);
+    seenF.add(t);
+  }
+  // RD-57: a card in hand is worth part of a played one, by what it leads to: a Project by its LP; a Technology /
+  // Facility of a type not owned yet more than a duplicate.
+  for (const h of p.assets.hand ?? []) {
+    const card = getCard(h.id);
+    if (card.category === "project") v += 0.35 * (w.projectStage + 1) * (getProject(h.id).lp / 10) + 0.5;
+    else if (card.category === "technology") v += (seenT.has(card.type as string) ? 0.1 : 0.4) * w.technology;
+    else if (card.category === "facility") v += (seenF.has(card.type as string) ? 0.1 : 0.4) * w.facility;
+  }
+  // RD-81: a started Project develops without its Facility types (they only gate the start).
+  for (const pr of p.assets.projects) {
+    if (pr.stage >= 4) continue;
+    const card = getProject(pr.id);
+    v += ((pr.stage - 0.5) * w.projectStage + 1) * (card.lp / 10);
+  }
+  // RD-81: Licenses / Contracts are worth more when they cover a type a reachable card still lacks.
+  const facTypes = ownedTypes(p, "facility");
+  const { examine: wantedArt, license: wantedTech, contract: wantedFac } = wantedTokenTypes(state, p);
+  // RD-85: a token that completes the requirements of a reachable card is worth nearly what an owned card of
+  // that type would be (it opens that card), otherwise a share of it.
+  const done = completingTokens(state, p);
+  for (const t of p.assets.examinations ?? [])
+    v += done.examine.has(t) ? 0.8 * (w.artifact + w.workerProgress) : wantedArt.has(t) ? 0.5 * w.artifact : 0.1;
+  for (const t of p.assets.licenses ?? [])
+    v += done.license.has(t) ? 0.8 * w.technology : wantedTech.has(t) ? 0.5 * w.technology : 0.15;
+  for (const t of p.assets.contracts ?? [])
+    v += done.contract.has(t) ? 0.8 * w.facility : wantedFac.has(t) && !facTypes.has(t) ? 0.6 * w.facility : 0.15;
+  // Technologies that unlock Facilities on offer are worth more than unrelated ones.
+  const techTypes = new Set([...ownedTypes(p, "technology"), ...(p.assets.licenses ?? [])]);
+  for (const id of state.supply.facilityMarket) {
+    const req = getFacility(id).requires;
+    v += (0.4 * req.filter((t) => techTypes.has(t)).length) / req.length;
+  }
+  for (const m of p.assets.masteries)
+    v += w.mastery + m.charges * w.masteryCharge;
+  v +=
+    [...p.gateWheel.enhancements, ...p.professionWheel.enhancements].filter(
+      Boolean,
+    ).length * w.enhancement;
+  // Workers: flat value. No positional value — any fixed value along the cyclic journey
+  // (Lab → Past → Present → Future → Lab) penalises one of its steps; moves are judged by what they yield.
+  v += state.workers.filter((wk) => wk.owner === pi).length * w.worker;
+  // Diverse Artifacts unlock more Technologies.
+  v +=
+    new Set(p.assets.artifacts.map((id) => getCard(id).type)).size *
+    w.workerProgress;
+  if (w.science) v += w.science * sciencePlan(state, pi);
+  if (w.projectPlan) v += w.projectPlan * projectPlan(state, pi);
+  return v;
+}
+
+/**
+ * Backward chain from held Projects (see BotWeights.projectPlan). The need sets are built from the cards the
+ * player can actually get (hand + markets), independent of what is owned, so owning a needed type raises the
+ * value and losing nothing when it is bought.
+ */
+function projectPlan(state: GameState, pi: number): number {
+  const p = state.players[pi]!;
+  const hand = (p.assets.hand ?? []).map((h) => h.id);
+  const ofCat = (ids: string[], cat: string) =>
+    ids.filter((id) => getCard(id).category === cat);
+  const held = [
+    ...ofCat(hand, "project"),
+    ...p.assets.projects.filter((x) => x.stage < 4).map((x) => x.id),
+  ];
+  if (!held.length) return 0;
+  // Tokens stand in for types (RD-81 / RD-82): they count as owned for the plan.
+  const ownedF = new Set([...ownedTypes(p, "facility"), ...(p.assets.contracts ?? [])]);
+  const ownedT = new Set([...ownedTypes(p, "technology"), ...(p.assets.licenses ?? [])]);
+  const ownedA = new Set([...ownedTypes(p, "artifact"), ...(p.assets.examinations ?? [])]);
+  const needF = new Set(
+    held.flatMap((id) => getProject(id).requires as string[]),
+  );
+  const facCards = [
+    ...ofCat(hand, "facility"),
+    ...state.supply.facilityMarket,
+  ].filter(
+    (id) =>
+      needF.has(getFacility(id).type) && !ownedF.has(getFacility(id).type),
+  );
+  const needT = new Set(
+    facCards.flatMap((id) => getFacility(id).requires as string[]),
+  );
+  const techCards = [
+    ...ofCat(hand, "technology"),
+    ...state.supply.technologyMarket,
+  ].filter(
+    (id) =>
+      needT.has(getCard(id).type as string) &&
+      !ownedT.has(getCard(id).type as string),
+  );
+  const needA = new Set(
+    techCards.flatMap((id) => (getCard(id) as { requires: string[] }).requires),
+  );
+  let v = 0;
+  v += 2.0 * [...needF].filter((t) => ownedF.has(t)).length;
+  v += 1.2 * [...needT].filter((t) => ownedT.has(t)).length;
+  v += 0.8 * [...needA].filter((t) => ownedA.has(t)).length;
+  // Reserving the right cards keeps the plan alive.
+  v +=
+    0.6 *
+    ofCat(hand, "facility").filter((id) => needF.has(getFacility(id).type))
+      .length;
+  v +=
+    0.4 *
+    ofCat(hand, "technology").filter((id) =>
+      needT.has(getCard(id).type as string),
+    ).length;
+  v += 0.8 * held.length;
+  return v;
+}
+
+/**
+ * How far this player is along the science links of the cards they can get: for every Technology / Facility /
+ * Project on offer or in hand, the share of its required types already owned (weighted by tier), plus
+ * Scientists standing in the Future when an owned Project can develop.
+ */
+function sciencePlan(state: GameState, pi: number): number {
+  const p = state.players[pi]!;
+  const hand = (p.assets.hand ?? []).map((h) => h.id);
+  const share = (req: string[], owned: Set<string>) =>
+    req.length ? req.filter((t) => owned.has(t)).length / req.length : 1;
+  const art = ownedTypes(p, "artifact");
+  const tech = ownedTypes(p, "technology");
+  const fac = ownedTypes(p, "facility");
+  let v = 0;
+  for (const id of [
+    ...state.supply.technologyMarket,
+    ...hand.filter((h) => getCard(h).category === "technology"),
+  ]) {
+    v +=
+      0.8 *
+      share(
+        getCard(id).category === "technology"
+          ? (getCard(id) as { requires: string[] }).requires
+          : [],
+        art,
+      );
+  }
+  for (const id of [
+    ...state.supply.facilityMarket,
+    ...hand.filter((h) => getCard(h).category === "facility"),
+  ]) {
+    v += 1.0 * share(getFacility(id).requires as string[], tech);
+  }
+  const projects = [
+    ...hand.filter((h) => getCard(h).category === "project"),
+    ...p.assets.projects.filter((x) => x.stage < 4).map((x) => x.id),
+  ];
+  for (const id of projects)
+    v += 1.6 * share(getProject(id).requires as string[], fac);
+  // Projects that can develop: a Scientist in the Future is one Origin turn away from developing them.
+  // RD-81: a started Project develops without its Facility types — every unfinished one can develop.
+  const developable = p.assets.projects.some((x) => x.stage < 4);
+  if (developable) {
+    const scientistsInFuture = state.workers.filter(
+      (wk) =>
+        wk.owner === pi &&
+        wk.profession === "scientist" &&
+        wk.location.zone === "board" &&
+        wk.location.timeline === "future",
+    ).length;
+    // Small: a Scientist waiting in the Future must not outweigh actually developing (designer request 2026-12-04).
+    v += Math.min(2, scientistsInFuture) * 0.5;
+  }
+  return v;
+}
+
+/** "Smart" players: the basic weights plus science planning. */
+export const SMART_WEIGHTS: BotWeights = {
+  ...BASIC_WEIGHTS,
+  science: 1,
+  projectStage: 3.5,
+};
+
+/** Project planners: smart players who also chain their card choices backwards from the Projects they hold. */
+export const PLANNER_WEIGHTS: BotWeights = {
+  ...SMART_WEIGHTS,
+  projectPlan: 1,
+  projectStage: 4,
+};
+
+/**
+ * Designer request 2026-12-04: bots play smart by default — they follow the plan Resources → Artifacts →
+ * Technologies → Facilities → Projects backwards from the Projects they hold, and push those Projects on.
+ */
+export const DEFAULT_WEIGHTS: BotWeights = PLANNER_WEIGHTS;
+
+/** Sensible defaults for moves that need an ActionChoice (Exchange, recruiting at Scientific Council). */
+export function defaultChoice(
+  state: GameState,
+  m: MoveOption,
+): ActionChoice | undefined {
+  if (m.to.zone !== "board") return undefined;
+  const kind = choiceKindFor(getSpace(m.to.spaceId));
+  if (kind === "expedition") return { kind: "expedition", option: "mixed" };
+  if (kind === "exchange") {
+    // Spend surplus Energy / Credits (keep 1 Energy and 2 Credits), at least one unit when possible;
+    // the gain goes to whichever of Materials / Knowledge is lower.
+    const inv = state.players[state.currentPlayer]!.inventory;
+    let energy = Math.max(0, inv.energy - 1);
+    let credits = Math.max(0, inv.credits - 2);
+    if (energy + credits === 0) {
+      if (inv.energy > 0) energy = 1;
+      else if (inv.credits > 0) credits = 1;
+    }
+    const total =
+      (energy + credits) *
+      exchangeRate(m.specialization ?? "neutral", getSpace(m.to.spaceId));
+    const materials = Math.max(
+      0,
+      Math.min(total, Math.round((total + inv.knowledge - inv.materials) / 2)),
+    );
+    return {
+      kind: "exchange",
+      pay: { energy, credits },
+      gain: { materials, knowledge: total - materials },
+    };
+  }
+  if (kind === "recruit") {
+    const offer = recruitOffer(
+      state,
+      state.currentPlayer,
+      m.specialization ?? "neutral",
+      getSpace(m.to.spaceId),
+    );
+    if (offer.blocked) return { kind: "recruit", professions: [] };
+    const picks = [...offer.eligible].sort(
+      (a, b) =>
+        offer.owned[a] - offer.owned[b] ||
+        PROFESSIONS.indexOf(a) - PROFESSIONS.indexOf(b),
+    );
+    const out = picks.slice(0, offer.count);
+    while (out.length < offer.count && picks[0]) out.push(picks[0]);
+    return { kind: "recruit", professions: out };
+  }
+  return undefined;
+}
+
+/**
+ * Types a token of each kind would stand in for: Artifact types of Technologies on offer or in hand (Examination),
+ * Technology types of Facilities on offer or in hand (License), Facility types of Projects in hand (Contract).
+ */
+function wantedTokenTypes(state: GameState, p: PlayerState, without?: string): Record<TokenHow, Set<string>> {
+  const handIds = (p.assets.hand ?? []).map((h) => h.id).filter((id) => id !== without);
+  const inHand = (c: string) => handIds.filter((id) => getCard(id).category === c);
+  return {
+    examine: new Set([...state.supply.technologyMarket, ...inHand("technology")].flatMap((id) => getTechnology(id).requires as string[])),
+    license: new Set([...state.supply.facilityMarket, ...inHand("facility")].flatMap((id) => getFacility(id).requires as string[])),
+    contract: new Set(inHand("project").flatMap((id) => getProject(id).requires as string[])),
+  };
+}
+
+/**
+ * Tokens held that complete a reachable card: every required type of a Technology / Facility on offer or in hand,
+ * or a Project in hand, is owned or covered by a held token, and this token covers one of them.
+ */
+function completingTokens(state: GameState, p: PlayerState): Record<TokenHow, Set<string>> {
+  const out: Record<TokenHow, Set<string>> = { examine: new Set(), license: new Set(), contract: new Set() };
+  const handIds = (p.assets.hand ?? []).map((h) => h.id);
+  const check = (ids: string[], how: TokenHow, owned: Set<string>, held: string[], requires: (id: string) => readonly string[]) => {
+    if (!held.length) return;
+    for (const id of ids) {
+      const missing = requires(id).filter((t) => !owned.has(t));
+      if (missing.length && missing.every((t) => held.includes(t))) missing.forEach((t) => out[how].add(t));
+    }
+  };
+  const cat = (c: string) => handIds.filter((id) => getCard(id).category === c);
+  check([...state.supply.technologyMarket, ...cat("technology")], "examine", ownedTypes(p, "artifact"), p.assets.examinations ?? [], (id) => getTechnology(id).requires);
+  check([...state.supply.facilityMarket, ...cat("facility")], "license", ownedTypes(p, "technology"), p.assets.licenses ?? [], (id) => getFacility(id).requires);
+  check(cat("project"), "contract", ownedTypes(p, "facility"), p.assets.contracts ?? [], (id) => getProject(id).requires);
+  return out;
+}
+
+/**
+ * RD-85: extra choices worth trying on Ancient Archives / Material Recovery spots 1–4 — an Examination, or an
+ * Acquisition (give up a card for a token), each only for a type the bot wants, does not own and does not hold.
+ * The position evaluation then decides whether it beats the plain gain.
+ */
+export function tokenChoices(state: GameState, m: MoveOption): ActionChoice[] {
+  if (m.to.zone !== "board") return [];
+  const kind = choiceKindFor(getSpace(m.to.spaceId), state.config);
+  if (kind !== "examine" && kind !== "acquire") return [];
+  const p = state.players[state.currentPlayer]!;
+  const wanted = wantedTokenTypes(state, p);
+  const owned: Record<TokenHow, Set<string>> = {
+    examine: ownedTypes(p, "artifact"),
+    license: ownedTypes(p, "technology"),
+    contract: ownedTypes(p, "facility"),
+  };
+  const useful = (how: TokenHow) =>
+    TOKEN_TYPES[how].filter((t) => wanted[how].has(t) && !owned[how].has(t) && !tokenBlocked(p, how, t));
+  if (kind === "examine") {
+    const price = tokenPrice(state, "examine", spotTokenDiscount(getSpace(m.to.spaceId)));
+    if (!canAfford(p.inventory, price) && !exchangesFor(state, price)) return [];
+    return useful("examine").slice(0, 3).map((type) => ({ kind: "examine", type }));
+  }
+  // RD-86: give up a card whose required types become tokens the bot wants.
+  const out: ActionChoice[] = [];
+  for (const o of acquireOffers(state, state.currentPlayer)) {
+    // Only when the tokens help another reachable card: tokens wanted just by the card given up are useless.
+    const others = wantedTokenTypes(state, p, o.cardId);
+    if (!o.legal || !o.types.some((t) => others[o.how].has(t))) continue;
+    out.push({ kind: "acquire", cardId: o.cardId, from: o.from });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+/**
+ * Designer request 2026-12-04: the free exchanges (RD-76: 2 Materials or 2 Knowledge → 1 Credit, 1 Credit → 1
+ * Materials or 1 Knowledge) that make `cost` affordable, spending only surplus. Null when they cannot.
+ */
+export function exchangesFor(state: GameState, cost: Partial<Record<string, number>>): Command[] | null {
+  if (!state.config.freeRotation) return null;
+  const inv = { ...state.players[state.currentPlayer]!.inventory } as Record<string, number>;
+  const need = (k: string) => (cost[k] ?? 0) - inv[k]!;
+  const spare = (k: string) => inv[k]! - Math.max(0, cost[k] ?? 0);
+  if (need("energy") > 0 || need("tf") > 0) return null;
+  const out: Command[] = [];
+  for (let i = 0; i < 12; i++) {
+    if (need("credits") > 0) {
+      const from = (["materials", "knowledge"] as const).filter((k) => spare(k) >= 2).sort((a, b) => spare(b) - spare(a))[0];
+      if (!from) return null;
+      inv[from]! -= 2; inv.credits! += 1;
+      out.push({ type: "EXCHANGE", give: from, get: "credits" });
+      continue;
+    }
+    const short = (["materials", "knowledge"] as const).find((k) => need(k) > 0);
+    if (!short) return out;
+    if (spare("credits") < 1) return null;
+    inv.credits! -= 1; inv[short]! += 1;
+    out.push({ type: "EXCHANGE", give: "credits", get: short });
+  }
+  return null;
+}
+
+/**
+ * A wheel turn the bot cannot pay for as it stands: try the exchanges that would pay its cost (one resource per
+ * notch, of the kind the wheel and direction take). Returns the commands and the state, or null.
+ */
+function rotationExchanges(state: GameState, rot: Command): { commands: Command[]; state: GameState } | null {
+  if (rot.type !== "ROTATE") return null;
+  for (const kind of ["materials", "knowledge", "credits"] as const) {
+    const pre = exchangesFor(state, { [kind]: rot.notches });
+    if (!pre?.length) continue;
+    const after = applyAllOrNull(state, [...pre, rot]);
+    if (after) return { commands: [...pre, rot], state: after };
+  }
+  return null;
+}
+
+/**
+ * Develop moves a Scientist could make if the player exchanged first: the worker can return now (Origin is
+ * selected) but the next stage of a started Project costs more than the supply holds. Returns exchange + move
+ * command lists.
+ */
+function developByExchange(state: GameState, pi: number): Command[][] {
+  if (!state.config.freeRotation || state.turn.phase !== "move") return [];
+  const legal = getLegalMoves(state);
+  const p = state.players[pi]!;
+  const busy = new Set(state.workers.filter((wk) => wk.owner === pi && wk.location.zone === "lab-card").map((wk) => (wk.location as { cardId: string }).cardId));
+  const out: Command[][] = [];
+  for (const m of legal) {
+    if (m.to.zone !== "lab-return") continue;
+    const worker = state.workers.find((wk) => wk.id === m.workerId);
+    if (worker?.profession !== "scientist") continue;
+    for (const pr of p.assets.projects) {
+      const stage = nextStageName(pr.stage);
+      if (!stage || busy.has(pr.id)) continue;
+      if (legal.some((x) => x.workerId === m.workerId && x.to.zone === "lab-card" && x.to.cardId === pr.id)) continue; // affordable already
+      const pre = exchangesFor(state, stageCost(state, pi, getProject(pr.id), stage));
+      if (!pre?.length) continue;
+      out.push([...pre, { type: "MOVE_WORKER", workerId: m.workerId, to: { zone: "lab-card", cardId: pr.id, mode: "operate" } }]);
+    }
+  }
+  return out;
+}
+
+/** Apply commands in order; null if any is refused. */
+function applyAllOrNull(state: GameState, cmds: Command[]): GameState | null {
+  let s = state;
+  for (const c of cmds) {
+    const r = applyCommand(s, c);
+    if (!r.ok) return null;
+    s = r.state;
+  }
+  return s;
+}
+
+/** Keep one representative of moves that are interchangeable (same worker, segment, specialization, TF). */
+function distinctMoves(moves: MoveOption[]): MoveOption[] {
+  const seen = new Set<string>();
+  return moves.filter((m) => {
+    const key =
+      m.to.zone === "board"
+        ? `${m.workerId}|${getSpace(m.to.spaceId).segmentId}|${m.specialization}|${m.spaceTf}|${getSpace(m.to.spaceId).discipline ?? ""}`
+        : `${m.workerId}|${m.to.zone}|${m.to.zone === "lab-card" ? `${m.to.cardId}|${m.to.mode}|${m.to.sector ?? ""}` : ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+interface Candidate {
+  commands: Command[];
+  state: GameState;
+  value: number;
+}
+
+/** RD-60: pick the best return for a worker on a quick Origin spot. */
+function quickReturnGreedy(
+  state: GameState,
+  pi: number,
+  w: BotWeights,
+): Candidate | null {
+  let best: Candidate | null = null;
+  for (const m of getLegalMoves(state)) {
+    const cmd: Command = {
+      type: "MOVE_WORKER",
+      workerId: m.workerId,
+      to: m.to,
+    };
+    const r = applyCommand(state, cmd);
+    if (!r.ok) continue;
+    let next: Candidate = {
+      commands: [cmd],
+      state: r.state,
+      value: evaluate(r.state, pi, w),
+    };
+    if (r.state.turn.phase === "decide" && r.state.currentPlayer === pi) {
+      const d = decideGreedy(r.state, pi, w);
+      if (d)
+        next = {
+          commands: [cmd, ...d.commands],
+          state: d.state,
+          value: d.value,
+        };
+    }
+    if (!best || next.value > best.value) best = next;
+  }
+  return best;
+}
+
+/** Resolve a pending card decision greedily. */
+export function decideGreedy(
+  state: GameState,
+  pi: number,
+  w: BotWeights,
+): Candidate | null {
+  // RD-58: each option is a card plus how it is taken (build, reserve, from hand, start).
+  const options: { cardId: string | null; how?: DecisionOption["how"]; pre?: Command[] }[] = [];
+  for (const o of decisionOptions(state)) {
+    if (o.legal) options.push({ cardId: o.cardId, how: o.how });
+    // Designer request 2026-12-04: exchange resources when that pays for the card or token.
+    else if (o.reason?.startsWith("Cannot afford")) {
+      const pre = exchangesFor(state, o.cost);
+      if (pre?.length) options.push({ cardId: o.cardId, how: o.how, pre });
+    }
+  }
+  if (state.turn.pending?.optional || options.length === 0)
+    options.push({ cardId: null });
+  let best: Candidate | null = null;
+  for (const { cardId, how, pre = [] } of options) {
+    const cmd: Command = { type: "DECIDE", cardId, how };
+    const after = applyAllOrNull(state, [...pre, cmd]);
+    if (!after) continue;
+    const value = evaluate(after, pi, w);
+    if (!best || value > best.value)
+      best = { commands: [...pre, cmd], state: after, value };
+  }
+  return best;
+}
+
+/** The commands the bot plays for the current player's whole turn. */
+export function chooseTurn(
+  state: GameState,
+  w: BotWeights = DEFAULT_WEIGHTS,
+): Command[] {
+  const pi = state.currentPlayer;
+  let start = state;
+  const prefix: Command[] = [];
+
+  // Invoke an Instant Mastery first if that improves the position.
+  if (state.turn.phase === "rotate") {
+    for (const m of state.players[pi]!.assets.masteries) {
+      if (m.charges <= 0 || getMastery(m.id).type !== "instant") continue;
+      const r = applyCommand(start, { type: "USE_MASTERY", cardId: m.id });
+      if (r.ok && evaluate(r.state, pi, w) > evaluate(start, pi, w) + 0.5) {
+        start = r.state;
+        prefix.push({ type: "USE_MASTERY", cardId: m.id });
+      }
+    }
+  }
+
+  // RD-79: play every ready hand card that does not worsen the position (Projects are free).
+  if (start.config.freeHandPlay && start.config.cardHand && (start.turn.phase === "rotate" || start.turn.phase === "move")) {
+    let again = true;
+    while (again) {
+      again = false;
+      for (const id of playableFromHand(start, pi)) {
+        const r = applyCommand(start, { type: "PLAY_FROM_HAND", cardId: id });
+        if (r.ok && evaluate(r.state, pi, w) >= evaluate(start, pi, w)) {
+          start = r.state;
+          prefix.push({ type: "PLAY_FROM_HAND", cardId: id });
+          again = true;
+          break;
+        }
+      }
+    }
+  }
+
+  const rotated: { commands: Command[]; state: GameState }[] = [];
+  if (start.turn.phase === "rotate") {
+    for (const rot of ROTATIONS) {
+      const cmd: Command = { type: "ROTATE", ...rot };
+      const r = applyCommand(start, cmd);
+      if (r.ok) rotated.push({ commands: [cmd], state: r.state });
+      else {
+        // Designer request 2026-12-04: use the wheels the plan needs — exchange to pay for the turn.
+        const pre = rotationExchanges(start, cmd);
+        if (pre) rotated.push(pre);
+      }
+    }
+    // RD-76: turning is optional and may involve two wheels. Try no rotation, and Gate + Profession pairs of
+    // 1–2 notches (a bounded search: the rules allow more).
+    if (start.config.freeRotation) {
+      rotated.push({ commands: [], state: start });
+      const small = ROTATIONS.filter((r) => r.notches <= 2);
+      for (const a of small.filter((r) => r.mechanism === "gate")) {
+        const ra = applyCommand(start, { type: "ROTATE", ...a });
+        if (!ra.ok) continue;
+        for (const b of small.filter((r) => r.mechanism === "profession")) {
+          const rb = applyCommand(ra.state, { type: "ROTATE", ...b });
+          if (rb.ok) rotated.push({ commands: [{ type: "ROTATE", ...a }, { type: "ROTATE", ...b }], state: rb.state });
+        }
+      }
+    }
+  } else {
+    rotated.push({ commands: [], state: start });
+  }
+
+  let best: Candidate | null = null;
+  const consider = (c: Candidate) => {
+    if (!best || c.value > best.value) best = c;
+  };
+  // RD-63: Recalibrate (bring a worker home) also replaces the rotation.
+  if (start.turn.phase === "rotate") {
+    for (const o of recalibrateOptions(start)) {
+      const cmd: Command = {
+        type: "RECALIBRATE",
+        workerId: o.workerId,
+        via: o.via,
+      };
+      const r = applyCommand(start, cmd);
+      if (r.ok)
+        consider({
+          commands: [cmd],
+          state: r.state,
+          value: evaluate(r.state, pi, w) - 0.1,
+        });
+    }
+  }
+  // RD-51: passing replaces the rotation (and costs a personal Fracture).
+  if (
+    start.turn.phase === "rotate" &&
+    start.config.passRule === "insteadOfRotation"
+  ) {
+    const p = applyCommand(start, { type: "PASS_MOVEMENT" });
+    if (p.ok)
+      consider({
+        commands: [{ type: "PASS_MOVEMENT" }],
+        state: p.state,
+        value: evaluate(p.state, pi, w) - 0.25,
+      });
+  }
+  for (const base of rotated) {
+    if (
+      !base.state.turn.mustQualify &&
+      base.state.config.passRule === "afterRotation"
+    ) {
+      const p = applyCommand(base.state, { type: "PASS_MOVEMENT" });
+      if (p.ok)
+        consider({
+          commands: [...base.commands, { type: "PASS_MOVEMENT" }],
+          state: p.state,
+          value: evaluate(p.state, pi, w) - 0.25,
+        });
+    }
+    // Designer request 2026-12-04: push started Projects on — a Scientist returning through Origin develops one;
+    // exchange resources when that pays for the stage.
+    for (const d of developByExchange(base.state, pi)) {
+      const after = applyAllOrNull(base.state, d);
+      if (after) consider({ commands: [...base.commands, ...d], state: after, value: evaluate(after, pi, w) });
+    }
+    for (const m of distinctMoves(getLegalMoves(base.state))) {
+      // RD-69: at Scientific Council try both — recruiting and the Agenda draw (an empty recruit choice).
+      const first = defaultChoice(base.state, m);
+      const choices: (ActionChoice | undefined)[] =
+        first?.kind === "recruit" && first.professions.length > 0
+          ? [first, { kind: "recruit" as const, professions: [] }]
+          : [first, ...tokenChoices(base.state, m)]; // RD-85: also Examine / Acquire
+      for (const choice of choices) {
+        const move: Command = {
+          type: "MOVE_WORKER",
+          workerId: m.workerId,
+          to: m.to,
+          choice,
+        };
+        // An Examination the bot is short of Credits for: exchange first.
+        const pre =
+          choice?.kind === "examine" && m.to.zone === "board"
+            ? (exchangesFor(base.state, tokenPrice(base.state, "examine", spotTokenDiscount(getSpace(m.to.spaceId)))) ?? [])
+            : [];
+        const preState = pre.length ? applyAllOrNull(base.state, pre) : base.state;
+        if (!preState) continue;
+        const r = applyCommand(preState, move);
+        if (!r.ok) continue;
+
+        if (r.state.turn.phase === "decide") {
+          const d = decideGreedy(r.state, pi, w);
+          if (d)
+            consider({
+              commands: [...base.commands, ...pre, move, ...d.commands],
+              state: d.state,
+              value: d.value,
+            });
+        } else if (r.state.turn.quickReturn) {
+          // RD-60: a quick Origin spot — choose the best return right away.
+          const q = quickReturnGreedy(r.state, pi, w);
+          if (q)
+            consider({
+              commands: [...base.commands, ...pre, move, ...q.commands],
+              state: q.state,
+              value: q.value,
+            });
+        } else {
+          consider({
+            commands: [...base.commands, ...pre, move],
+            state: r.state,
+            value: evaluate(r.state, pi, w),
+          });
+        }
+      }
+    }
+  }
+  if (!best)
+    throw new Error(
+      `Bot found no legal turn for player ${pi} on turn ${state.turnNumber}`,
+    );
+  return [...prefix, ...(best as Candidate).commands];
+}
+
+/** Apply the bot's whole turn. */
+export function playBotTurn(
+  state: GameState,
+  w: BotWeights = DEFAULT_WEIGHTS,
+): GameState {
+  let s = state;
+  for (const c of chooseTurn(s, w)) {
+    const r = applyCommand(s, c);
+    if (!r.ok) throw new Error(`Bot command rejected: ${r.error}`);
+    s = r.state;
+  }
+  return s;
+}
+
+/** Name of the action a move would use, for debugging bot behaviour. */
+export const actionOf = (spaceId: string) =>
+  SEGMENT_BY_ID.get(getSpace(spaceId).segmentId)!.actionId;

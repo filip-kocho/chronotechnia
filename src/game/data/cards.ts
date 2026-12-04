@@ -1,0 +1,388 @@
+import {
+  ARTIFACT_TYPES,
+  FACILITY_TYPES,
+  PROJECT_TYPES,
+  TECHNOLOGY_TYPES,
+  type ArtifactCard,
+  type ArtifactType,
+  type Card,
+  type Effect,
+  type FacilityCard,
+  type FacilityType,
+  type Operation,
+  type Passive,
+  type PileSpec,
+  type ProjectCard,
+  type ProjectType,
+  type TechnologyCard,
+  type TechnologyType,
+  type MasteryCard,
+  type AchievementCard,
+  type AgendaCard,
+  type EnhancementCard,
+} from '../types/cards';
+import { ACHIEVEMENTS, AGENDAS, ENHANCEMENTS, MASTERIES } from './phase4Cards';
+
+/**
+ * Chronotechnia card catalog.
+ *
+ * Prerequisites — RD-64 science funnel (docs/SCIENCE_DECKS.md): 6 Artifact → 5 Technology → 4 Facility →
+ * 3 Project types. Every own type has six cards: two needing one type, two needing two, two needing three
+ * (k = 0–1, 2–3, 4–5). The lists are balanced designs: every lower type is required equally often (Facilities
+ * ±1, since 48 symbols do not split over 5 types), every pair of lower types appears on some card, and each
+ * own type uses the lower types as evenly as possible.
+ */
+
+/** 1 = single prerequisite, 2 = pair, 3 = triple. */
+export const tierOf = (k: number): 1 | 2 | 3 => (k < 2 ? 1 : k < 4 ? 2 : 3);
+
+const gain = (pile: PileSpec): Effect => ({ op: 'gain', pile });
+const id = (prefix: string, n: number) => `${prefix}-${String(n).padStart(2, '0')}`;
+
+// ── ARTIFACTS ───────────────────────────────────────────────────────────────
+type ArtifactSpec = [name: string, flavor: string, discovery: Effect[]];
+
+const ARTIFACT_SPECS: Record<ArtifactType, ArtifactSpec[]> = {
+  records: [
+    ['Codex Fragment', 'Half a page of a lost encyclopedia.', [gain({ knowledge: 2 })]],
+    ['Star Chart', 'The sky as it was before the Fracture.', [gain({ knowledge: 1, energy: 1 })]],
+    ['Census Tablet', 'Names of a city that no longer exists.', [gain({ knowledge: 1, credits: 1 })]],
+    ["Engineer's Ledger", 'Margins full of corrections.', [gain({ knowledge: 1 }), { op: 'gainPer', pile: { knowledge: 1 }, per: 'technology', max: 2 }]],
+    ['Lost Almanac', 'Its dates contradict each other.', [gain({ knowledge: 3, tf: 1 })]],
+    ['Archive Seal', 'Authority, preserved in wax.', [gain({ knowledge: 1 }), { op: 'lp', amount: 2 }]],
+  ],
+  tools: [
+    ['Bronze Astrolabe', 'Still points at a vanished star.', [gain({ materials: 1, energy: 1 })]],
+    ['Precision Caliper', 'Accurate to a hair, a century ago.', [gain({ materials: 2 })]],
+    ['Forge Hammer', 'Warm to the touch. Always.', [gain({ materials: 3, tf: 1 })]],
+    ['Clockwork Key', 'It fits no lock that exists yet.', [gain({ materials: 1, knowledge: 1 })]],
+    ["Surveyor's Chain", 'One hundred links, one missing.', [gain({ materials: 1, credits: 1 })]],
+    ['Lens Grinder', 'Clarity, by patience.', [gain({ materials: 1 }), { op: 'gainPer', pile: { materials: 1 }, per: 'artifact', max: 2 }]],
+  ],
+  samples: [
+    ['Seed Vault Core', 'Dormant, not dead.', [gain({ materials: 1, credits: 1 })]],
+    ['Mineral Core', 'Layers of ten thousand years.', [gain({ materials: 2 })]],
+    ['Amber Specimen', 'An insect from a timeline that never was.', [gain({ credits: 2 })]],
+    ['Glacier Sample', 'Air bubbles from the old atmosphere.', [gain({ energy: 1, knowledge: 1 })]],
+    ['Spore Capsule', 'Handle with temporal gloves.', [gain({ credits: 3, tf: 1 })]],
+    ['Alloy Shard', 'No known furnace made this.', [gain({ materials: 1, energy: 1 })]],
+  ],
+  anomalies: [
+    ['Frozen Second', 'A moment that refused to end.', [{ op: 'removeTf', amount: 2 }, gain({ knowledge: 1 })]],
+    ['Echo Stone', 'It answers before you speak.', [gain({ energy: 3, tf: 1 })]],
+    ['Inverted Compass', 'Points to where you were.', [{ op: 'cleanseWheels', amount: 2 }, gain({ energy: 1 })]],
+    ['Paradox Coin', 'Heads and tails, simultaneously.', [gain({ credits: 4, tf: 1 })]],
+    ['Time-Slipped Letter', 'Addressed to you. Dated tomorrow.', [gain({ knowledge: 2, energy: 1, tf: 1 })]],
+    ['Null Crystal', 'Time pools around it, then drains.', [{ op: 'removeTf', amount: 1 }, { op: 'cleanseWheels', amount: 1 }, gain({ energy: 1 })]],
+  ],
+  relics: [
+    ['Crown of Gears', 'Worn by the last engineer-queen.', [{ op: 'lp', amount: 3 }]],
+    ["Founder's Lamp", 'It lit the first institute.', [{ op: 'lp', amount: 1 }, gain({ energy: 1, credits: 1 })]],
+    ['Oracle Mask', 'Its eyes are clocks.', [gain({ knowledge: 2 }), { op: 'lp', amount: 1 }]],
+    ['Sundial Throne', 'Never in shadow.', [{ op: 'lp', amount: 2 }, gain({ credits: 1 })]],
+    ['Sealed Reliquary', 'Do not open before the end of history.', [{ op: 'lp', amount: 4 }, gain({ tf: 1 })]],
+    ['First Battery', 'A clay jar that still hums.', [gain({ energy: 3 })]],
+  ],
+  maps: [
+    ['Portolan Chart', 'Coastlines of a sea that moved.', [gain({ materials: 1, knowledge: 1 })]],
+    ['Trade Route Map', 'Every road leads to a market.', [gain({ credits: 2 })]],
+    ['Ley Line Survey', 'Where time runs thin.', [{ op: 'cleanseWheels', amount: 1 }, gain({ energy: 1 })]],
+    ['Pilgrim Itinerary', 'Waypoints for a journey not yet taken.', [gain({ knowledge: 1, credits: 1 })]],
+    ['Buried City Plan', 'Streets under streets.', [gain({ materials: 2 }), { op: 'lp', amount: 1 }]],
+    ['Atlas of Eras', 'Every border, in every century.', [gain({ knowledge: 2, credits: 2, tf: 1 })]],
+  ],
+};
+
+export const ARTIFACTS: ArtifactCard[] = ARTIFACT_TYPES.flatMap((type, ti) =>
+  ARTIFACT_SPECS[type].map(([name, flavor, discovery], k) => ({
+    id: id('ART', ti * 6 + k + 1),
+    category: 'artifact' as const,
+    type,
+    name,
+    flavor,
+    discovery,
+  })),
+);
+
+// ── TECHNOLOGIES ────────────────────────────────────────────────────────────
+/**
+ * Required Artifact types per card (indices into ARTIFACT_TYPES: records, tools, samples, anomalies, relics, maps).
+ * Each Artifact type is required exactly 10 times; each Technology type uses every Artifact type exactly twice.
+ */
+const TECH_REQUIRES: Record<TechnologyType, number[][]> = {
+  energy: [[0], [4], [0, 5], [1, 3], [1, 2, 5], [2, 3, 4]],
+  computation: [[0], [1], [1, 5], [3, 4], [0, 2, 4], [2, 3, 5]],
+  fabrication: [[1], [2], [0, 3], [2, 5], [0, 4, 5], [1, 3, 4]],
+  medicine: [[2], [3], [0, 2], [1, 4], [0, 3, 5], [1, 4, 5]],
+  chronometry: [[3], [5], [2, 4], [4, 5], [0, 1, 2], [0, 1, 3]],
+};
+/** Resource each type uses in place of Materials in its research cost. */
+const TECH_ACCENT: Record<TechnologyType, keyof PileSpec> = {
+  energy: 'materials',
+  computation: 'credits',
+  fabrication: 'materials',
+  medicine: 'credits',
+  chronometry: 'energy',
+};
+
+function techCost(type: TechnologyType, tier: 1 | 2 | 3): PileSpec {
+  const accent = TECH_ACCENT[type];
+  const base: PileSpec = tier === 1 ? { knowledge: 2 } : tier === 2 ? { knowledge: 3, energy: 1 } : { knowledge: 4, energy: 1 };
+  return { ...base, [accent]: (base[accent] ?? 0) + (tier === 3 ? 2 : 1) };
+}
+
+type TechSpec = [name: string, flavor: string, learned: Passive, activation: Operation];
+const free = (effects: Effect[]): Operation => ({ cost: {}, effects });
+
+const TECH_SPECS: Record<TechnologyType, TechSpec[]> = {
+  energy: [
+    ['Galvanic Cells', 'Copper, zinc, and stubbornness.', { kind: 'returnBonus', profession: 'engineer', pile: { energy: 1 } }, free([gain({ energy: 3 })])],
+    ['Steam Reclamation', 'Old boilers, new purpose.', { kind: 'freeNotch', mechanism: 'gate' }, free([gain({ energy: 3 })])],
+    ['Solar Lattice', 'Light, woven.', { kind: 'actionBonus', action: 'M3', pile: { energy: 1 } }, free([gain({ energy: 4 })])],
+    ['Tidal Dynamo', 'The moon works for us now.', { kind: 'discount', category: 'facility', amount: 1 }, free([gain({ energy: 4 })])],
+    ['Fusion Ember', 'A small sun in a brass cage.', { kind: 'freeNotch', mechanism: 'future' }, free([gain({ energy: 5, tf: 1 })])],
+    ['Zero-Point Tap', 'Power from the space between moments.', { kind: 'actionBonus', action: 'P3', pile: { energy: 1 } }, free([gain({ energy: 5, tf: 1 })])],
+  ],
+  computation: [
+    ['Difference Engine', 'Ten thousand gears, one answer.', { kind: 'actionBonus', action: 'P4', pile: { knowledge: 1 } }, free([gain({ knowledge: 2 })])],
+    ['Punch-Card Logic', 'Thought, made of holes.', { kind: 'returnBonus', profession: 'scientist', pile: { knowledge: 1 } }, free([gain({ knowledge: 2 })])],
+    ['Signal Relay', 'Every tower a neuron.', { kind: 'discount', category: 'technology', amount: 1 }, free([gain({ knowledge: 3 })])],
+    ['Neural Abacus', 'Beads that remember.', { kind: 'freeNotch', mechanism: 'profession' }, free([gain({ knowledge: 3 })])],
+    ['Quantum Annealer', 'It tries every answer at once.', { kind: 'actionBonus', action: 'M1', pile: { knowledge: 1 } }, { cost: { energy: 2 }, effects: [gain({ knowledge: 5 })] }],
+    ['Oracle Network', 'It predicts its own questions.', { kind: 'discount', category: 'project', amount: 1 }, free([gain({ knowledge: 4, tf: 1 })])],
+  ],
+  fabrication: [
+    ['Precision Lathe', 'Shape, then shape again.', { kind: 'actionBonus', action: 'P3', pile: { materials: 1 } }, free([gain({ materials: 3 })])],
+    ['Alloy Casting', 'Metals that remember their mould.', { kind: 'returnBonus', profession: 'explorer', pile: { materials: 1 } }, free([gain({ materials: 3 })])],
+    ['Modular Assembly', 'Everything fits everything.', { kind: 'discount', category: 'facility', amount: 1 }, free([gain({ materials: 4 })])],
+    ['Nano-Forge', 'Smiths too small to see.', { kind: 'actionBonus', action: 'M2', pile: { materials: 1 } }, free([gain({ materials: 4 })])],
+    ['Self-Replicating Jigs', 'The tools make the tools.', { kind: 'freeNotch', mechanism: 'gate' }, free([gain({ materials: 5 })])],
+    ['Matter Compiler', 'Write an object, run it.', { kind: 'discount', category: 'project', amount: 1 }, { cost: { energy: 2 }, effects: [gain({ materials: 6 })] }],
+  ],
+  medicine: [
+    ['Herbal Pharmacopeia', 'The old remedies, catalogued.', { kind: 'tfShield' }, free([{ op: 'removeTf', amount: 2 }])],
+    ['Sterile Surgery', 'Clean hands, clean timelines.', { kind: 'returnBonus', profession: 'chronomancer', pile: { credits: 1 } }, free([{ op: 'removeTf', amount: 2 }, gain({ credits: 1 })])],
+    ['Vaccine Synthesis', 'Immunity, manufactured.', { kind: 'actionBonus', action: 'P4', pile: { knowledge: 1 } }, free([{ op: 'removeTf', amount: 3 }])],
+    ['Gene Mending', 'Errors, corrected at the source.', { kind: 'actionBonus', action: 'M3', pile: { credits: 1 } }, free([{ op: 'removeTf', amount: 2 }, gain({ credits: 2 })])],
+    ['Regenerative Serum', 'Wounds forget they happened.', { kind: 'discount', category: 'technology', amount: 1 }, free([{ op: 'removeTf', amount: 4 }])],
+    ['Chrono-Immunity', 'The body rejects paradox.', { kind: 'returnBonus', profession: 'architect', pile: { credits: 1 } }, free([{ op: 'removeTf', amount: 3 }, gain({ credits: 2 })])],
+  ],
+  chronometry: [
+    ['Pendulum Standard', 'One swing, one second, everywhere.', { kind: 'freeNotch', mechanism: 'profession' }, free([{ op: 'cleanseWheels', amount: 2 }])],
+    ['Escapement Theory', 'Time, released one tooth at a time.', { kind: 'actionBonus', action: 'P2', pile: { energy: 1 } }, free([{ op: 'cleanseWheels', amount: 2 }, gain({ energy: 1 })])],
+    ['Atomic Clock', 'Caesium does not lie.', { kind: 'tfShield' }, free([{ op: 'cleanseWheels', amount: 3 }])],
+    ['Temporal Triangulation', 'Three fixes on a moving now.', { kind: 'freeNotch', mechanism: 'future' }, free([{ op: 'lp', amount: 1 }])],
+    ['Causality Mapping', 'Every effect, traced home.', { kind: 'returnBonus', profession: 'chronomancer', pile: { energy: 1 } }, { cost: { knowledge: 2 }, effects: [{ op: 'lp', amount: 2 }] }],
+    ['Paradox Dampener', 'It hums when history argues.', { kind: 'freeNotch', mechanism: 'gate' }, free([{ op: 'cleanseWheels', amount: 3 }, { op: 'removeTf', amount: 1 }])],
+  ],
+};
+
+export const TECHNOLOGIES: TechnologyCard[] = TECHNOLOGY_TYPES.flatMap((type, ti) =>
+  TECH_SPECS[type].map(([name, flavor, learned, activation], k) => ({
+    id: id('TEC', ti * 6 + k + 1),
+    category: 'technology' as const,
+    type,
+    name,
+    flavor,
+    requires: TECH_REQUIRES[type][k]!.map((i) => ARTIFACT_TYPES[i]!),
+    cost: techCost(type, tierOf(k)),
+    learned,
+    activation,
+  })),
+);
+
+// ── FACILITIES ──────────────────────────────────────────────────────────────
+/**
+ * Required Technology types per card (indices into TECHNOLOGY_TYPES: energy, computation, fabrication, medicine,
+ * chronometry). Technology types are required 9–10 times each; all ten pairs appear.
+ */
+const FACILITY_REQUIRES: Record<FacilityType, number[][]> = {
+  production: [[2], [4], [0, 1], [3, 4], [0, 2, 3], [1, 2, 4]],
+  research: [[1], [3], [0, 3], [2, 3], [0, 1, 4], [0, 2, 4]],
+  power: [[0], [1], [1, 2], [2, 4], [0, 3, 4], [1, 3, 4]],
+  engineering: [[2], [4], [0, 4], [1, 3], [0, 1, 2], [1, 2, 3]],
+};
+
+const FACILITY_COST: Record<1 | 2 | 3, PileSpec> = {
+  1: { materials: 2, credits: 2 },
+  2: { materials: 3, credits: 2, energy: 1 },
+  3: { materials: 4, credits: 3, energy: 1 },
+};
+const UPGRADE_COST: Record<1 | 2 | 3, PileSpec> = {
+  1: { materials: 2, credits: 1 },
+  2: { materials: 2, credits: 2 },
+  3: { materials: 3, credits: 2, energy: 1 },
+};
+
+type FacilitySpec = [name: string, flavor: string, level1: Operation, level2: Operation, advanced: Passive];
+
+const FACILITY_SPECS: Record<FacilityType, FacilitySpec[]> = {
+  production: [
+    ['Salvage Yard', 'Nothing is waste; everything is early.', free([gain({ materials: 3 })]), free([gain({ materials: 5 })]), { kind: 'actionBonus', action: 'P3', pile: { materials: 1 } }],
+    ['Foundry', 'The glow can be seen from the Past.', free([gain({ materials: 3 })]), free([gain({ materials: 4, energy: 1 })]), { kind: 'returnBonus', profession: 'explorer', pile: { materials: 1 } }],
+    ['Assembly Hall', 'A thousand hands, one design.', free([gain({ materials: 3, credits: 1 })]), free([gain({ materials: 5, credits: 1 })]), { kind: 'discount', category: 'facility', amount: 1 }],
+    ['Refinery', 'Purity, by fire and patience.', { cost: { energy: 1 }, effects: [gain({ materials: 4 })] }, { cost: { energy: 1 }, effects: [gain({ materials: 6 })] }, { kind: 'actionBonus', action: 'M2', pile: { materials: 1 } }],
+    ['Automated Works', 'The night shift never sleeps.', free([gain({ materials: 4 })]), free([gain({ materials: 6, tf: 1 })]), { kind: 'freeNotch', mechanism: 'gate' }],
+    ['Fabrication Spire', 'It builds itself a little taller each day.', free([gain({ materials: 4, energy: 1 })]), free([{ op: 'gainPer', pile: { materials: 2 }, per: 'facility', max: 4 }]), { kind: 'discount', category: 'project', amount: 1 }],
+  ],
+  research: [
+    ['Field Laboratory', 'Science, under canvas.', free([gain({ knowledge: 2 })]), free([gain({ knowledge: 4 })]), { kind: 'actionBonus', action: 'P4', pile: { knowledge: 1 } }],
+    ['Observatory', 'Watching the old stars return.', free([gain({ knowledge: 2, energy: 1 })]), free([gain({ knowledge: 4, energy: 1 })]), { kind: 'returnBonus', profession: 'scientist', pile: { knowledge: 1 } }],
+    ['Archive Vault', 'Every surviving word, indexed.', free([gain({ knowledge: 3 })]), free([{ op: 'gainPer', pile: { knowledge: 1 }, per: 'artifact', max: 5 }]), { kind: 'discount', category: 'technology', amount: 1 }],
+    ['Analytical Institute', 'Questions in, answers out.', free([gain({ knowledge: 3 })]), free([gain({ knowledge: 5 })]), { kind: 'actionBonus', action: 'M1', pile: { knowledge: 1 } }],
+    ['Particle Hall', 'Collisions at the edge of time.', { cost: { energy: 1 }, effects: [gain({ knowledge: 4 })] }, { cost: { energy: 1 }, effects: [gain({ knowledge: 6, tf: 1 })] }, { kind: 'discount', category: 'project', amount: 1 }],
+    ['Chrono-Library', 'Books that have not been written yet.', free([gain({ knowledge: 3, credits: 1 })]), free([gain({ knowledge: 4 }), { op: 'lp', amount: 1 }]), { kind: 'freeNotch', mechanism: 'profession' }],
+  ],
+  power: [
+    ['Windmill Array', 'The wind does not care what era it is.', free([gain({ energy: 3 })]), free([gain({ energy: 5 })]), { kind: 'returnBonus', profession: 'engineer', pile: { energy: 1 } }],
+    ['Coal Reclaimer', 'Old fire, cleaner smoke.', free([gain({ energy: 3, materials: 1 })]), free([gain({ energy: 5, materials: 1 })]), { kind: 'actionBonus', action: 'P3', pile: { energy: 1 } }],
+    ['Hydro Dam', 'A river, persuaded.', free([gain({ energy: 4 })]), free([gain({ energy: 6 })]), { kind: 'discount', category: 'facility', amount: 1 }],
+    ['Solar Field', 'Acres of patient glass.', free([gain({ energy: 3, credits: 1 })]), free([gain({ energy: 5, credits: 1 })]), { kind: 'actionBonus', action: 'M3', pile: { energy: 1 } }],
+    ['Fusion Reactor', 'Contained, mostly.', free([gain({ energy: 5, tf: 1 })]), free([gain({ energy: 8, tf: 1 })]), { kind: 'freeNotch', mechanism: 'future' }],
+    ['Temporal Capacitor', 'Stores energy borrowed from tomorrow.', free([gain({ energy: 4 })]), free([gain({ energy: 5 }), { op: 'cleanseWheels', amount: 2 }]), { kind: 'freeNotch', mechanism: 'gate' }],
+  ],
+  engineering: [
+    ['Workshop', 'Benches, vices, ideas.', free([gain({ materials: 1, energy: 1 }), { op: 'cleanseWheels', amount: 1 }]), free([gain({ materials: 2, energy: 2 })]), { kind: 'returnBonus', profession: 'engineer', pile: { materials: 1 } }],
+    ['Guild Hall', 'Where crafts become professions.', free([gain({ credits: 3 })]), free([gain({ credits: 5 })]), { kind: 'returnBonus', profession: 'architect', pile: { credits: 1 } }],
+    ['Drafting Bureau', 'Every bridge begins as a line.', free([gain({ knowledge: 1, credits: 2 })]), free([gain({ knowledge: 2, credits: 3 })]), { kind: 'discount', category: 'facility', amount: 1 }],
+    ['Academy', 'The next generation, trained early.', free([gain({ credits: 2, knowledge: 1 })]), free([gain({ credits: 3, knowledge: 2 })]), { kind: 'actionBonus', action: 'M5', pile: { credits: 1 } }],
+    ['Patent Office', 'Every idea, owned.', free([gain({ credits: 4 })]), free([{ op: 'gainPer', pile: { credits: 1 }, per: 'technology', max: 6 }]), { kind: 'discount', category: 'technology', amount: 1 }],
+    ['Causal Engineering Corps', 'They repair the past as they build the future.', free([{ op: 'cleanseWheels', amount: 3 }]), free([{ op: 'cleanseWheels', amount: 3 }, { op: 'removeTf', amount: 2 }]), { kind: 'freeNotch', mechanism: 'future' }],
+  ],
+};
+
+export const FACILITIES: FacilityCard[] = FACILITY_TYPES.flatMap((type, ti) =>
+  FACILITY_SPECS[type].map(([name, flavor, level1, level2, advanced], k) => ({
+    id: id('FAC', ti * 6 + k + 1),
+    category: 'facility' as const,
+    type,
+    name,
+    flavor,
+    requires: FACILITY_REQUIRES[type][k]!.map((i) => TECHNOLOGY_TYPES[i]!),
+    cost: FACILITY_COST[tierOf(k)],
+    level1,
+    upgradeCost: UPGRADE_COST[tierOf(k)],
+    level2,
+    advanced,
+  })),
+);
+
+// ── PROJECTS ────────────────────────────────────────────────────────────────
+/**
+ * Required Facility types per card (indices into FACILITY_TYPES: production, research, power, engineering).
+ * Each Facility type is required exactly 9 times; each Project type uses every Facility type exactly 3 times.
+ */
+const PROJECT_REQUIRES: Record<ProjectType, number[][]> = {
+  mechanical: [[0], [3], [0, 3], [1, 2], [0, 1, 2], [1, 2, 3]],
+  quantum: [[0], [1], [0, 1], [2, 3], [0, 2, 3], [1, 2, 3]],
+  temporal: [[2], [3], [0, 2], [1, 3], [0, 1, 2], [0, 1, 3]],
+};
+
+const PROJECT_REWARD: Record<1 | 2 | 3, { lp: number; tr: number }> = {
+  1: { lp: 7, tr: 1 },
+  2: { lp: 10, tr: 2 },
+  3: { lp: 14, tr: 3 },
+};
+
+/** Discipline-flavoured stage effects (master spec §13.7: stages need not share TF effects). */
+const DISCIPLINE_STAGE_EFFECTS: Record<ProjectType, { research: Effect[]; implementation: Effect[]; completion: Effect[] }> = {
+  mechanical: { research: [], implementation: [gain({ materials: 1 })], completion: [] },
+  quantum: { research: [gain({ energy: 1, tf: 1 })], implementation: [], completion: [{ op: 'removeTf', amount: 1 }] },
+  temporal: { research: [], implementation: [gain({ tf: 1 })], completion: [{ op: 'removeTf', amount: 2 }, { op: 'cleanseWheels', amount: 2 }] },
+};
+
+const STAGE_COST: Record<ProjectType, Record<1 | 2 | 3, [PileSpec, PileSpec, PileSpec]>> = {
+  mechanical: {
+    1: [{ knowledge: 2 }, { materials: 2, energy: 1 }, { credits: 2, materials: 1 }],
+    2: [{ knowledge: 3 }, { materials: 3, energy: 1 }, { credits: 3, materials: 1 }],
+    3: [{ knowledge: 3, energy: 1 }, { materials: 4, energy: 2 }, { credits: 4, materials: 2 }],
+  },
+  quantum: {
+    1: [{ knowledge: 3 }, { energy: 2 }, { credits: 2, knowledge: 1 }],
+    2: [{ knowledge: 4 }, { energy: 3 }, { credits: 3, knowledge: 1 }],
+    3: [{ knowledge: 5 }, { energy: 4, materials: 1 }, { credits: 4, knowledge: 2 }],
+  },
+  temporal: {
+    1: [{ knowledge: 2, energy: 1 }, { energy: 2 }, { credits: 2 }],
+    2: [{ knowledge: 3, energy: 1 }, { energy: 2, materials: 1 }, { credits: 3, knowledge: 1 }],
+    3: [{ knowledge: 4, energy: 1 }, { energy: 3, materials: 1 }, { credits: 4, knowledge: 1 }],
+  },
+};
+
+const PROJECT_NAMES: Record<ProjectType, [string, string][]> = {
+  mechanical: [
+    ['Clockwork Aqueduct', 'Water, metered by the tick.'],
+    ['Rail Restoration', 'The old lines hum again.'],
+    ['Automaton Workforce', 'Hands that do not tire.'],
+    ['Great Gearworks', 'The city runs on one machine.'],
+    ['Iron Lighthouse', 'A beam across three eras.'],
+    ['Perpetual Mill', 'It has not stopped since it started.'],
+  ],
+  quantum: [
+    ['Entanglement Network', 'Messages that arrive as they leave.'],
+    ['Probability Forecast', 'Tomorrow, with error bars.'],
+    ['Superposition Archive', 'Every version of every record.'],
+    ['Quantum Bridge', 'A crossing that is also not a crossing.'],
+    ['Coherence Shield', 'The timeline, held together.'],
+    ['Many-Worlds Atlas', 'Maps of the roads not taken.'],
+  ],
+  temporal: [
+    ['Timeline Anchor', 'A fixed point to hold on to.'],
+    ['Paradox Quarantine', 'Contradictions, contained.'],
+    ['Epoch Mapping', 'Every era, charted.'],
+    ['Chronal Stabilizer', 'The wobble, dampened.'],
+    ['Era Convergence', 'Past, Present and Future, aligned.'],
+    ['Origin Seal', 'The Fracture, closed at its source.'],
+  ],
+};
+
+export const PROJECTS: ProjectCard[] = PROJECT_TYPES.flatMap((type, ti) =>
+  PROJECT_NAMES[type].map(([name, flavor], k) => {
+    const tier = tierOf(k);
+    const [research, implementation, completion] = STAGE_COST[type][tier];
+    const fx = DISCIPLINE_STAGE_EFFECTS[type];
+    return {
+      id: id('PRJ', ti * 6 + k + 1),
+      category: 'project' as const,
+      type,
+      name,
+      flavor,
+      requires: PROJECT_REQUIRES[type][k]!.map((i) => FACILITY_TYPES[i]!),
+      initiation: type === 'temporal' && tier === 3 ? [gain({ tf: 1 })] : [],
+      stages: {
+        research: { cost: research, effects: fx.research },
+        implementation: { cost: implementation, effects: fx.implementation },
+        completion: { cost: completion, effects: fx.completion },
+      },
+      ...PROJECT_REWARD[tier],
+    };
+  }),
+);
+
+// ── Lookup ──────────────────────────────────────────────────────────────────
+export const ALL_CARDS: readonly Card[] = [
+  ...ARTIFACTS,
+  ...TECHNOLOGIES,
+  ...FACILITIES,
+  ...PROJECTS,
+  ...MASTERIES,
+  ...ACHIEVEMENTS,
+  ...AGENDAS,
+  ...ENHANCEMENTS,
+];
+export { ACHIEVEMENTS, AGENDAS, ENHANCEMENTS, MASTERIES };
+const CARD_BY_ID = new Map<string, Card>(ALL_CARDS.map((c) => [c.id, c]));
+
+export function getCard(cardId: string): Card {
+  const c = CARD_BY_ID.get(cardId);
+  if (!c) throw new Error(`Unknown card ${cardId}`);
+  return c;
+}
+export const getArtifact = (cid: string) => getCard(cid) as ArtifactCard;
+export const getTechnology = (cid: string) => getCard(cid) as TechnologyCard;
+export const getFacility = (cid: string) => getCard(cid) as FacilityCard;
+export const getProject = (cid: string) => getCard(cid) as ProjectCard;
+export const getMastery = (cid: string) => getCard(cid) as MasteryCard;
+export const getAchievement = (cid: string) => getCard(cid) as AchievementCard;
+export const getAgenda = (cid: string) => getCard(cid) as AgendaCard;
+export const getEnhancement = (cid: string) => getCard(cid) as EnhancementCard;

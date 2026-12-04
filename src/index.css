@@ -1,0 +1,271 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Cinzel', ui-serif, Georgia, serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --color-brass-100: #f3e2b0;
+  --color-brass-200: #d9b866;
+  --color-brass-500: #b08d3c;
+  --color-brass-700: #6e5420;
+  --color-navy-950: #070a14;
+  --color-navy-900: #0d1222;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 30% 0%, #18203a 0%, transparent 55%),
+    radial-gradient(ellipse at 90% 100%, #1d1433 0%, transparent 50%),
+    var(--color-navy-950);
+  color: #e3e6ef;
+  font-family: var(--font-sans);
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-white/10 bg-[#0f1426]/85 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.7)] backdrop-blur;
+  }
+  .lab-frame {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 40%),
+      #0e1324;
+    border: 2px solid color-mix(in srgb, var(--player, #b08d3c) 45%, #6e5420);
+    box-shadow:
+      inset 0 0 0 4px #0a0d18,
+      inset 0 0 0 5px rgba(217, 184, 102, 0.25),
+      0 20px 40px -20px rgba(0, 0, 0, 0.8);
+  }
+  .board-stage {
+    filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.6));
+  }
+  .card-frame {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--cat) 16%, transparent), transparent 55%),
+      #10162a;
+    border: 1px solid color-mix(in srgb, var(--cat) 55%, #2a3047);
+    box-shadow:
+      inset 0 0 0 2px #0a0d18,
+      0 8px 18px -10px rgba(0, 0, 0, 0.8);
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/30 px-2.5 py-0.5 text-sm;
+  }
+  .chip-tf {
+    @apply border-red-400/40 bg-red-950/30;
+  }
+  .stat {
+    @apply flex flex-col rounded-lg border border-white/5 bg-black/25 px-2 py-1.5;
+  }
+  .phase {
+    @apply rounded-full border border-white/10 px-2 py-0.5 text-slate-500;
+  }
+  .phase-on {
+    @apply border-brass-200/60 bg-brass-500/20 text-brass-100;
+  }
+  .mech {
+    @apply flex flex-col items-start gap-0.5 rounded-lg border border-white/10 bg-black/25 p-2 text-left text-xs transition hover:border-brass-200/50;
+  }
+  .mech-on {
+    @apply border-brass-200 bg-brass-500/20;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-b from-[#e2c675] to-[#a7832f] px-4 py-2 font-semibold text-[#1a1305] shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-sm {
+    @apply inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs transition hover:bg-white/10;
+  }
+  .btn-sm-on {
+    @apply border-brass-200 bg-brass-500/25 text-brass-100;
+  }
+  .btn-icon {
+    @apply inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/5 hover:bg-white/10;
+  }
+  .move-btn {
+    @apply w-full rounded-md border border-teal-300/20 bg-teal-950/30 px-2 py-1 text-left text-xs text-teal-50 transition hover:border-teal-300/60 hover:bg-teal-900/40;
+  }
+  .input {
+    @apply rounded-md border border-white/15 bg-black/40 px-2 py-1.5 text-sm outline-none focus:border-brass-200;
+  }
+  .label {
+    @apply mb-2 block text-xs uppercase tracking-[0.25em] text-brass-200;
+  }
+  .rules h2 {
+    @apply mb-2 font-display text-lg tracking-widest text-brass-100;
+  }
+  .rules ol {
+    @apply list-decimal space-y-1 pl-5;
+  }
+  .rules ul {
+    @apply list-disc space-y-1 pl-5;
+  }
+  .rules table {
+    @apply mb-2 w-full text-xs;
+  }
+  .rules th {
+    @apply border-b border-white/10 py-1 text-left text-brass-200;
+  }
+  .rules td {
+    @apply border-b border-white/5 py-1 pr-2 align-top;
+  }
+  .menu-sigil {
+    width: 120px;
+    height: 120px;
+    border-radius: 9999px;
+    border: 3px solid #b08d3c;
+    box-shadow:
+      inset 0 0 0 12px #0d1222,
+      inset 0 0 0 14px #5f93b5,
+      inset 0 0 0 28px #0d1222,
+      inset 0 0 0 30px #8f72d6,
+      0 0 40px rgba(176, 141, 60, 0.35);
+    animation: spin 40s linear infinite;
+  }
+}
+
+*:focus-visible {
+  outline: 2px solid #6ff2e0;
+  outline-offset: 2px;
+}
+/* SVG controls: the default outline draws the element's bounding box, so use a glow instead. */
+svg [role='button']:focus,
+svg [tabindex]:focus {
+  outline: none;
+}
+svg [role='button']:focus-visible,
+svg [tabindex]:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 4px #6ff2e0) drop-shadow(0 0 2px #6ff2e0);
+}
+.rot-arrow:hover {
+  filter: drop-shadow(0 0 5px rgba(233, 207, 138, 0.7));
+}
+
+.legal-pulse {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    stroke-opacity: 1;
+  }
+  50% {
+    stroke-opacity: 0.35;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 60;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #e2c675;
+  color: #1a1305;
+  font-weight: 600;
+}
+.skip-link:focus {
+  top: 12px;
+}
+
+.value-pop {
+  display: inline-block;
+  animation: value-pop 420ms ease-out;
+}
+@keyframes value-pop {
+  0% {
+    transform: scale(1.45);
+    color: #f3e2b0;
+  }
+}
+
+.worker-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: worker-pop 320ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes worker-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+.toast-in {
+  animation: toast-in 280ms ease-out;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.spin-slow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 12s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* RD-58: a hand card (and its hand) that can be researched / built / started now blinks. */
+.hand-blink {
+  animation: hand-blink 1.1s ease-in-out infinite;
+}
+@keyframes hand-blink {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(243, 210, 122, 0.9), 0 0 14px rgba(243, 210, 122, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(243, 210, 122, 0.15), 0 0 0 rgba(243, 210, 122, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hand-blink {
+    animation: none;
+    box-shadow: 0 0 0 2px rgba(243, 210, 122, 0.9);
+  }
+}
+
+/* Selected Gate sector (board and wheels) and the workers of the selected profession pulse so the
+   active player spots them at a glance. */
+.active-blink {
+  animation: active-blink 1.2s ease-in-out infinite;
+}
+@keyframes active-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .active-blink {
+    animation: none;
+  }
+}
