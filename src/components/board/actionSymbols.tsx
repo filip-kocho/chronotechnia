@@ -128,9 +128,20 @@ export function actionLabelParts(seg: SegmentDef, config: RuleConfig, spaceIds =
     // RD-70: primary / secondary spots only, so each value is listed once: (3/2→1) and 3/4.
     case 'M5': return [t(': '), UP, t('AGENDA '), cat('agenda'), t(` (${distinct(perSpot(s, draws))}→1) `), BR, t('OR '), UP, t('RECRUIT '), DOWN, t(`${distinct(perSpot(s, (sp) => config.recruitment[sp].cost.credits))} `), res('credits')];
     case 'F': {
+      // RD-97 / RD-98: the mixed sector — BIOLOGICAL ▲ icon / STRUCTURAL ▲ icon / MECHANICAL ▲ icon PROJECT (3/0→1).
+      const kinds = [...new Set(spaceIds.map((id) => getSpace(id).discipline).filter((d): d is NonNullable<typeof d> => !!d))];
+      if (kinds.length > 1) {
+        const parts: LabelPart[] = [];
+        kinds.forEach((d, i) => {
+          const deck = PROJECT_DECK_OF[d];
+          parts.push(t(`${i ? ' / ' : ''}${deck.toUpperCase()} `), UP, { icon: TYPE_ICON[deck] ?? CATEGORY_ICON.project, color: CATEGORY_COLOR.project });
+        });
+        parts.push(t(` PROJECT (${distinct(perSpot(s, draws))}→1)`));
+        return parts;
+      }
       const discipline = getSpace(spaceIds[0]!).discipline;
       const icon = (discipline && TYPE_ICON[PROJECT_DECK_OF[discipline]]) || CATEGORY_ICON.project;
-      // Each draw value once — Mechanical / Quantum / Temporal (3/1/0→1), Biological / Structural (3/0→1) (RD-92).
+      // Each draw value once — Quantum / Temporal (3/0→1) (RD-98).
       return [t(': '), UP, { icon, color: CATEGORY_COLOR.project }, t(` (${distinct(perSpot(s, draws))}→1)`)];
     }
   }

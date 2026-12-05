@@ -108,12 +108,12 @@ describe('designer rulings 2026-11-26', () => {
     add(s0, 'p0-eng-present-in', 'engineer', 'M1.3'); // α
     add(s0, 'p0-eng-present-out', 'engineer', 'M2.3'); // β
     const s = applyAll(s0, [gateCw]);
-    // RD-69: Mechanical (single sector) is in the α column — the Engineer's spot and the light purple spot.
-    expect(targets(s, 'p0-eng-present-in')).toEqual(['F1.1', 'F1.2', 'F1.3']); // RD-92: Mechanical is the Engineer's
+    // RD-97: only the Mechanical (Engineer) spot of the merged sector lies in the α column.
+    expect(targets(s, 'p0-eng-present-in')).toEqual(['F1.3', 'F1.4']); // RD-98: Mechanical + the neutral spot
     expect(targets(s, 'p0-eng-present-out')).toEqual([]);
     // Even a Future worker standing in the α column cannot return while α is selected.
     const s1 = game('engineer');
-    add(s1, 'p0-eng-future', 'engineer', 'F1.1'); // α at Future step 0
+    add(s1, 'p0-eng-future', 'engineer', 'F1.3'); // α at Future step 0
     expect(targets(applyAll(s1, [gateCw]), 'p0-eng-future')).toEqual([]);
   });
 
@@ -287,11 +287,11 @@ describe('RD-75 return track order', () => {
 });
 
 describe('RD-77 double sectors', () => {
-  it('RD-90: Temporal Project is a single sector (γ); Biological and Structural share δ', async () => {
+  it('RD-97: Temporal Project is a single sector (γ); Biological and Structural spots lie in δ, Mechanical in α', async () => {
     const { spaceGates } = await import('../engine/RotationEngine');
     const s = createGame({ seed: 3, players: [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }] });
-    for (const id of ['F3.1', 'F3.2', 'F3.3']) expect(spaceGates(s, id)).toEqual([2]);
-    for (const id of ['F4.1', 'F4.2', 'F5.1', 'F5.2']) expect(spaceGates(s, id)).toEqual([3]);
-    expect(spaceGates(s, 'F1.1')).toEqual([0]);
+    for (const id of ['F3.1', 'F3.2']) expect(spaceGates(s, id)).toEqual([2]);
+    for (const id of ['F1.1', 'F1.2']) expect(spaceGates(s, id)).toEqual([3]);
+    for (const id of ['F1.3', 'F1.4']) expect(spaceGates(s, id)).toEqual([0]);
   });
 });

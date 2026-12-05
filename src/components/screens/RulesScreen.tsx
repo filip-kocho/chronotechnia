@@ -361,8 +361,9 @@ export function RulesScreen() {
                     Grants, and the Scientific Council (draw Agendas <i>or</i> recruit a worker) <Rd n="RD-70 / RD-80" />.
                   </li>
                   <li>
-                    <b>Future</b> — 5 Project actions, one per Project type: Mechanical, Quantum, Temporal, and Biological and Structural
-                    sharing the last quarter <Rd n="RD-68 / RD-90" />.
+                    <b>Future</b> — 3 Project actions: Quantum, Temporal, and one half-ring sector with three spots — Explorer (Biological),
+                    Architect (Structural) and Engineer (Mechanical); the worker placed decides which Project type is drawn. Each Project action also has one
+                    neutral spot (1 TF, draws nothing, the worker returns at once) <Rd n="RD-68 / RD-97 / RD-98" />.
                   </li>
                 </ul>
               </div>

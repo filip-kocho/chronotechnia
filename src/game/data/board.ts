@@ -26,6 +26,8 @@ interface SpaceSpec {
   discipline?: Discipline;
   /** Future only: explicit gate for a space inside a multi-gate segment. */
   baseGate?: number;
+  /** RD-97: explicit angle (degrees at ring step 0) instead of an even spread. */
+  angle?: number;
   /** RD-59: per-spot counter override (see WorkerSpaceDef.value). */
   value?: number;
   /** RD-60 */
@@ -126,18 +128,22 @@ const SEGMENT_SPECS: SegmentSpec[] = [
     // RD-80: the second secondary spot is the Architect's (was a second Chronomancer spot).
     spaces: [{ preferred: 'scientist', tf: 0 }, { preferred: 'chronomancer', tf: 0 }, { secondary: 'explorer', tf: 0 }, { secondary: 'architect', tf: 0 }] }, // RD-69: Agenda OR recruit
 
-  // ── FUTURE — RD-68 / RD-69 / RD-90: one action per Project type (five).
-  { id: 'F1', timeline: 'future', actionId: 'F', name: 'Mechanical Project', startDeg: -45, widthDeg: 90,
-    spaces: future('mechanical', { prefer: 'engineer' }, 'energy', 'tfGate') }, // RD-92: like Temporal
+  // ── FUTURE — RD-68 / RD-69 / RD-90 / RD-97: five Project types on three sectors.
+  // RD-97: one half-ring sector with three spots — the worker placed decides the Project type it draws
+  // (Explorer → Biological, Architect → Structural, Engineer → Mechanical; draw 3, keep 1).
+  { id: 'F1', timeline: 'future', actionId: 'F', name: 'Biological / Structural / Mechanical Project', startDeg: -135, widthDeg: 180,
+    spaces: [
+      // Biological and Structural under δ, Mechanical under α — the columns they had before (RD-90).
+      { discipline: 'biological', preferred: 'explorer', tf: 0, angle: -112.5 },
+      { discipline: 'structural', preferred: 'architect', tf: 0, angle: -67.5 },
+      { discipline: 'mechanical', preferred: 'engineer', tf: 0, angle: -22.5 },
+      // RD-98: a neutral spot right of the Engineer, like the last Quantum / Temporal spots (1 TF, draws nothing, returns to the Gate).
+      { discipline: 'mechanical', tf: 1, value: 0, quickReturn: true, angle: 22.5 },
+    ] },
   { id: 'F2', timeline: 'future', actionId: 'F', name: 'Quantum Project', startDeg: 45, widthDeg: 90,
-    spaces: future('quantum', { prefer: 'scientist' }, 'energy', 'tfGate') }, // RD-92: like Temporal
+    spaces: future('quantum', { prefer: 'scientist' }, 'tfGate') }, // RD-92 / RD-98: like Temporal
   { id: 'F3', timeline: 'future', actionId: 'F', name: 'Temporal Project', startDeg: 135, widthDeg: 90,
-    spaces: future('temporal', { prefer: 'chronomancer' }, 'energy', 'tfGate') },
-  // RD-90: five Project types — the last quarter is split (like Alpha in the Past) into Biological and Structural.
-  { id: 'F4', timeline: 'future', actionId: 'F', name: 'Biological Project', startDeg: 225, widthDeg: 45,
-    spaces: future('biological', { prefer: 'explorer' }, 'tfGate') }, // RD-92: each profession once in the Future
-  { id: 'F5', timeline: 'future', actionId: 'F', name: 'Structural Project', startDeg: 270, widthDeg: 45,
-    spaces: future('structural', { prefer: 'architect' }, 'tfGate') },
+    spaces: future('temporal', { prefer: 'chronomancer' }, 'tfGate') }, // RD-98: the middle (1 Energy) spot is gone
 ];
 
 const mod = (a: number, m: number) => ((a % m) + m) % m;
@@ -150,7 +156,7 @@ function build() {
     const count = seg.spaces.length;
     seg.spaces.forEach((sp, i) => {
       const index = i + 1;
-      const baseAngle = seg.startDeg + (seg.widthDeg * (seg.spotSpan ?? 1) * (i + 0.5)) / count;
+      const baseAngle = sp.angle ?? seg.startDeg + (seg.widthDeg * (seg.spotSpan ?? 1) * (i + 0.5)) / count;
       const id = `${seg.id}.${index}`;
       ids.push(id);
       spaces.push({
@@ -165,6 +171,7 @@ function build() {
         secondary: sp.secondary,
         tf: sp.tf ?? 0,
         discipline: sp.discipline,
+        ownColumn: sp.angle !== undefined || undefined,
         value: sp.value,
         bonus: sp.bonus,
         quickReturn: sp.quickReturn,

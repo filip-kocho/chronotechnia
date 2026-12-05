@@ -51,10 +51,10 @@ describe('worker journey LAB → PAST → PRESENT → FUTURE → ORIGIN → LAB'
     // M5 (at δ) has only profession spots since RD-70 (Scientist, Chronomancer, Explorer, Chronomancer) → no place for the Engineer.
     expect(eng.map((m) => (m.to as { spaceId: string }).spaceId)).toEqual([]);
     for (const m of eng) expect(spaceGate(s, getSpace((m.to as { spaceId: string }).spaceId))).toBe(spaceGate(s, 'P4.3'));
-    // RD-90 / RD-92: the δ quarter of the Future holds Biological (Explorer) and Structural (Architect), each with a neutral spot.
+    // RD-97: the δ quarter of the Future holds only the Biological (Explorer) and Structural (Architect) spots — no neutral spot.
     const chr = moves.filter((m) => m.workerId === 'p0-chronomancer-1');
-    expect(chr.map((m) => (m.to as { spaceId: string }).spaceId)).toEqual(['F4.2', 'F5.2']);
-    expect(moves.filter((m) => m.workerId === 'p0-scientist-1').map((m) => (m.to as { spaceId: string }).spaceId)).toEqual(['F4.2', 'F5.2']);
+    expect(chr.map((m) => (m.to as { spaceId: string }).spaceId)).toEqual([]);
+    expect(moves.filter((m) => m.workerId === 'p0-scientist-1').map((m) => (m.to as { spaceId: string }).spaceId)).toEqual([]);
   });
 
   it('enforces occupancy: occupied spaces are never offered and cannot be taken', () => {

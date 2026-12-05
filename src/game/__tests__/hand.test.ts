@@ -86,7 +86,7 @@ describe('RD-58 build, reserve or build from hand', () => {
     const base = toPile(getTechnology(id).cost);
     expect(decisionOptions(s).find((o) => o.cardId === id && o.how === 'build')!.cost).toEqual({ ...base, knowledge: base.knowledge + 1 });
     expect(previewAction(s, getSpace('P5.5'), 'neutral')).toMatch(/^take all from the Outpost basin/); // RD-83
-    expect(previewAction(s, getSpace('F2.3'), 'neutral')).toBe('action forfeit on this spot');
+    expect(previewAction(s, getSpace('F2.2'), 'neutral')).toBe('action forfeit on this spot');
     expect(previewAction(s, getSpace('P3.5'), 'neutral')).toBe('take the basin (0 materials)'); // RD-73
     expect(choiceKindFor(getSpace('P5.5'))).toBeNull();
   });
@@ -121,8 +121,8 @@ describe('RD-58 build, reserve or build from hand', () => {
 
   it('Future (RD-67): each drawn Project can be started (Facilities owned) or reserved, like a market card', () => {
     const s0 = handGame();
-    placeWorker(s0, 'p0-engineer-1', 'M1.1'); // M1 at α → F1.1 Mechanical (Engineer, RD-92)
-    const s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.1')]);
+    placeWorker(s0, 'p0-engineer-1', 'M1.1'); // M1 at α → F1.3 Mechanical (Engineer, RD-92)
+    const s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.3')]);
     const pid = s.turn.pending!.options[0]!;
     const project = getProject(pid);
     // Without its Facility types: start is offered but illegal, reserve is legal.
@@ -147,7 +147,7 @@ describe('RD-58 build, reserve or build from hand', () => {
     });
     expect(playableFromHand(s0, 0).has(handProject.id)).toBe(true);
     placeWorker(s0, 'p0-engineer-1', 'M1.1');
-    const s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.1')]);
+    const s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.3')]);
     const drawn = [...s.turn.pending!.options];
     const r = applyAll(s, [decide(handProject.id, 'fromHand')]);
     expect(P(r, 0).assets.projects).toEqual([{ id: handProject.id, stage: 1 }]);
@@ -177,7 +177,7 @@ describe('RD-58 build, reserve or build from hand', () => {
       for (const t of handProject.requires) g.players[0]!.assets.facilities.push({ id: FACILITIES.find((f) => f.type === t)!.id, level: 1 });
     });
     placeWorker(s0, 'p0-engineer-1', 'M1.1');
-    const s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.1')]);
+    const s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.3')]);
     expect(s.turn.pending?.kind).toBe('keepProject');
     const r = applyAll(s, [decide(handProject.id, 'fromHand')]);
     expect(P(r, 0).assets.projects).toEqual([{ id: handProject.id, stage: 1 }]);

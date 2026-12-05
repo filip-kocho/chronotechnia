@@ -60,7 +60,7 @@ export function ringSteps(state: GameState, timeline: Timeline): number {
 export function spaceGates(state: GameState, space: WorkerSpaceDef | string): number[] {
   const s = typeof space === 'string' ? getSpace(space) : space;
   const seg = SEGMENT_BY_ID.get(s.segmentId)!;
-  if (seg.widthDeg <= RING_STEP_DEG) return [spaceGate(state, s)];
+  if (seg.widthDeg <= RING_STEP_DEG || s.ownColumn) return [spaceGate(state, s)];
   const steps = ringSteps(state, s.timeline);
   const out: number[] = [];
   for (let g = 0; g < RING_POSITIONS; g++) {

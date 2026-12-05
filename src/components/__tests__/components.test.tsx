@@ -100,7 +100,7 @@ describe('CardView for every design', () => {
 });
 
 describe('MainBoard', () => {
-  it('renders 49 worker spaces and makes legal ones clickable', () => {
+  it('renders 44 worker spaces and makes legal ones clickable', () => {
     const game = createGame({ seed: 'mb', players: [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }] });
     const onSpace = vi.fn();
     const ui: BoardInteraction = {
@@ -114,7 +114,7 @@ describe('MainBoard', () => {
       onOrigin: () => {},
     };
     const { container } = render(<MainBoard game={game} ui={ui} />);
-    expect(container.querySelectorAll('circle[r="20"], circle[r="23"]').length).toBe(49); // RD-90: 20 Past + 16 Present + 13 Future
+    expect(container.querySelectorAll('circle[r="20"], circle[r="23"]').length).toBe(44); // RD-98: 20 Past + 16 Present + 8 Future
     // RD-52: each spot's tooltip names its action and what it gives.
     expect(container.innerHTML).toContain('P3.1 — Material Recovery');
     expect(container.innerHTML).toContain('+4 materials');

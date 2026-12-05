@@ -8,10 +8,10 @@ import type { Timeline } from '../types/board';
 const count = (tl: Timeline) => SPACES.filter((s) => s.timeline === tl).length;
 
 describe('main board geometry (baseline 25/15/5)', () => {
-  it('has 20 Past, 16 Present and 13 Future worker spaces (RD-59, RD-68, RD-69, RD-90)', () => {
+  it('has 20 Past, 16 Present and 8 Future worker spaces (RD-59, RD-68, RD-69, RD-98)', () => {
     expect(count('past')).toBe(20);
     expect(count('present')).toBe(16);
-    expect(count('future')).toBe(13);
+    expect(count('future')).toBe(8);
   });
 
   it('RD-69: four Gates — Past has five segments with P1/P2 as the two halves of Alpha; Present four', () => {
@@ -35,18 +35,16 @@ describe('main board geometry (baseline 25/15/5)', () => {
     }
   });
 
-  it('RD-90: the Future has five actions, one per Project type — the last quarter split into Biological and Structural', () => {
+  it('RD-97: Biological / Structural / Mechanical share one half-ring sector; the worker placed picks the Project type', () => {
     const future = SEGMENTS.filter((s) => s.timeline === 'future');
     expect(future.map((s) => [s.name, s.widthDeg])).toEqual([
-      ['Mechanical Project', 90], ['Quantum Project', 90], ['Temporal Project', 90], ['Biological Project', 45], ['Structural Project', 45],
+      ['Biological / Structural / Mechanical Project', 180], ['Quantum Project', 90], ['Temporal Project', 90],
     ]);
-    const disciplines = SPACES.filter((s) => s.timeline === 'future').map((s) => [s.discipline, s.baseGate]);
-    expect(disciplines).toEqual([
-      ['mechanical', 0], ['mechanical', 0], ['mechanical', 0],
-      ['quantum', 1], ['quantum', 1], ['quantum', 1],
-      ['temporal', 2], ['temporal', 2], ['temporal', 2],
-      ['biological', 3], ['biological', 3],
-      ['structural', 3], ['structural', 3],
+    const spots = SPACES.filter((s) => s.timeline === 'future').map((s) => [s.discipline, s.preferred ?? 'N', s.baseGate]);
+    expect(spots).toEqual([
+      ['biological', 'explorer', 3], ['structural', 'architect', 3], ['mechanical', 'engineer', 0], ['mechanical', 'N', 0], // the columns they had (RD-90); RD-98 neutral spot
+      ['quantum', 'scientist', 1], ['quantum', 'N', 1], // RD-98: the middle spot is gone
+      ['temporal', 'chronomancer', 2], ['temporal', 'N', 2],
     ]);
   });
 
@@ -68,11 +66,9 @@ describe('main board geometry (baseline 25/15/5)', () => {
       M3: ['explorer', 'chronomancer', 'N', 'N+1'], // RD-60, RD-70, RD-80
       M5: ['scientist', 'chronomancer', 'explorer', 'architect'], // RD-70, RD-80
       // RD-92: every profession once in the Future; Mechanical and Quantum laid out like Temporal.
-      F1: ['engineer', 'N', 'N+1'],
-      F2: ['scientist', 'N', 'N+1'],
-      F3: ['chronomancer', 'N', 'N+1'],
-      F4: ['explorer', 'N+1'],
-      F5: ['architect', 'N+1'],
+      F1: ['explorer', 'architect', 'engineer', 'N+1'], // RD-97 / RD-98: Biological / Structural / Mechanical + neutral
+      F2: ['scientist', 'N+1'],
+      F3: ['chronomancer', 'N+1'],
     };
     for (const seg of SEGMENTS) {
       const got = seg.spaceIds.map((id) => {
@@ -90,16 +86,16 @@ describe('main board geometry (baseline 25/15/5)', () => {
       }
     }
     // Future (RD-68): one action per Project type.
-    expect(['F1.1', 'F2.1', 'F3.1'].map((id) => getSpace(id).discipline)).toEqual(['mechanical', 'quantum', 'temporal']);
-    expect(getSpace('F3.2').preferred ?? getSpace('F3.2').secondary).toBeUndefined();
+    expect(['F1.1', 'F1.2', 'F1.3', 'F2.1', 'F3.1'].map((id) => getSpace(id).discipline)).toEqual(['biological', 'structural', 'mechanical', 'quantum', 'temporal']);
+    expect(getSpace('F1.4').preferred ?? getSpace('F1.4').secondary).toBeUndefined();
     expect(ACTIONS.F).toMatchObject({ draws: { preferred: 3, secondary: 2, neutral: 1 } });
   });
 
   it('RD-59 per-spot counters: last spots 1 / 1 / 0; 4th Present spots +1 K, +1 M, 1 C, 6 C, 0; Future 3rd spots 0', () => {
     expect(['P3.5', 'P4.5', 'P5.5'].map((id) => getSpace(id).value)).toEqual([0, 0, undefined]); // RD-73: hand spots; RD-83: P5.5 takes the basin
     expect(['M1.4', 'M2.4', 'M3.4', 'M5.4'].map((id) => getSpace(id).value)).toEqual([-1, -1, 1, undefined]);
-    expect(['F1.3', 'F2.3', 'F3.3'].map((id) => getSpace(id).value)).toEqual([0, 0, 0]);
-    expect(['P3.4', 'M1.3', 'F2.2', 'F3.2'].map((id) => getSpace(id).value)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(['F1.4', 'F2.2', 'F3.2'].map((id) => getSpace(id).value)).toEqual([0, 0, 0]);
+    expect(['P3.4', 'M1.3', 'F2.1', 'F3.1'].map((id) => getSpace(id).value)).toEqual([undefined, undefined, undefined, undefined]);
   });
 
   it('M3 Research Grants: preferred Explorer (RD-70), secondary Chronomancer (RD-80)', () => {

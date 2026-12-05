@@ -102,7 +102,7 @@ describe('Future ring', () => {
 
   it('has no free notch: clockwise costs Materials, deposited in the portal', () => {
     const s0 = setupGame();
-    placeWorker(s0, 'p0-architect-1', 'M2.1'); // M2 at Gate β; after the Future notch F1.1 (Architect, RD-68) is in β
+    placeWorker(s0, 'p0-engineer-1', 'M2.1'); // M2 at Gate β; after the Future notch F1.3 (Mechanical, Engineer, RD-97) is in β
     const s = applyAll(s0, [rotate('future', 'cw', 1)]);
     expect(P(s, 0).inventory.materials).toBe(1);
     expect(s.board.portal.fresh.materials).toBe(1);

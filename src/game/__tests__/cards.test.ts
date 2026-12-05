@@ -176,8 +176,8 @@ describe('M1 Research Institute (Technology market)', () => {
 describe('Future: Project acquisition', () => {
   it('draws by specialization from the space discipline and initiates the kept Project', () => {
     const s0 = setupGame();
-    placeWorker(s0, 'p0-engineer-1', 'M1.1'); // M1 at α → F1.1 Mechanical (Engineer, RD-92)
-    let s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.1')]);
+    placeWorker(s0, 'p0-engineer-1', 'M1.1'); // M1 at α → F1.3 Mechanical (Engineer, RD-92)
+    let s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.3')]);
     const opts = s.turn.pending!.options;
     expect(opts).toHaveLength(3);
     for (const id of opts) expect(getCard(id).type).toBe('mechanical');

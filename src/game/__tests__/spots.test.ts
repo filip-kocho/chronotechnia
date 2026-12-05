@@ -109,7 +109,7 @@ describe('RD-60 mandatory actions', () => {
 
 describe('RD-60 quick Origin spots', () => {
   it('the worker gets 1 TF and must return to the Lab in the same turn', () => {
-    const r = reach('F2.3');
+    const r = reach('F2.2');
     const moved = go(r);
     expect(moved.ok).toBe(true);
     if (!moved.ok) return;
@@ -128,9 +128,9 @@ describe('RD-60 quick Origin spots', () => {
     expect(done.state.workers.find((w) => w.id === r.move.workerId)!.location.zone).toMatch(/^lab/);
   });
 
-  it('RD-68: the Temporal neutral spot gives 1 Energy; the light purple spots take 1 TF and return at once', () => {
-    expect(getSpace('F3.2').bonus).toEqual({ energy: 1 });
-    for (const id of ['F1.3', 'F2.3', 'F3.3']) expect(getSpace(id)).toMatchObject({ tf: 1, value: 0, quickReturn: true });
+  it('RD-98: the light purple spots take 1 TF and return at once; no Energy spot is left', () => {
+    expect(SPACES.some((sp) => sp.timeline === 'future' && sp.bonus?.energy)).toBe(false);
+    for (const id of ['F1.4', 'F2.2', 'F3.2']) expect(getSpace(id)).toMatchObject({ tf: 1, value: 0, quickReturn: true });
   });
 });
 

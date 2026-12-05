@@ -41,6 +41,8 @@ export interface WorkerSpaceDef {
   tf: number;
   /** Future only. */
   discipline?: Discipline;
+  /** RD-97: the spot sits in one Gate column of its own, even inside a wide sector. */
+  ownColumn?: boolean;
   /**
    * RD-59: this spot's own counter, overriding the action's value for its specialization — amount gained,
    * cards drawn, exchange rate, recruit price in Credits, or market discount (negative = pay extra).

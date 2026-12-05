@@ -210,7 +210,8 @@ function Ring({
         // One label per action; a double Future sector (RD-68) carries one name stretched across it.
         const groups = new Map<string, string[]>();
         for (const sid of seg.spaceIds) {
-          const k = SPACES.find((sp) => sp.id === sid)?.discipline ?? seg.id;
+          // RD-97: a Future sector carries one label, even the mixed Biological / Structural / Mechanical one.
+          const k = seg.timeline === 'future' ? seg.id : (SPACES.find((sp) => sp.id === sid)?.discipline ?? seg.id);
           groups.set(k, [...(groups.get(k) ?? []), sid]);
         }
         const labels = [...groups.values()].map((ids, k, all) => ({
@@ -436,6 +437,9 @@ function sectorName(seg: SegmentDef, spaceIds: string[]): string {
   const upper = seg.name.toUpperCase();
   let out = upper;
   if (seg.timeline === 'future') {
+    const ds = new Set(spaceIds.map((id) => SPACES.find((sp) => sp.id === id)?.discipline));
+    // RD-97: the mixed sector writes each Project type inside its action text (no separate name).
+    if (ds.size > 1) return '';
     const d = SPACES.find((sp) => sp.id === spaceIds[0])?.discipline;
     out = d ? `${PROJECT_DECK_OF[d].toUpperCase()} PROJECT` : upper;
   } else if (seg.widthDeg < 40) out = upper.split(' ').slice(-1)[0]!;
@@ -777,7 +781,10 @@ function LatheGrain({ r0, r1, tint }: { r0: number; r1: number; tint: string }) 
 }
 
 /** A brass divider between two actions of a ring, riveted at both ends. */
-function SegmentDivider({ r0, r1, a }: { r0: number; r1: number; a: number }) {
+function SegmentDivider({ r0, r1, a: angle }: { r0: number; r1: number; a: number }) {
+  // An exactly vertical / horizontal line has a zero-width box, and the bounding-box brass gradient would then
+  // draw nothing (only the dark underline showed, e.g. Excavation | Temporal Anomaly). Nudge it off the axis.
+  const a = angle % 90 === 0 ? angle + 0.05 : angle;
   const p0 = polar(r0, a);
   const p1 = polar(r1, a);
   const q0 = polar(r0 + 7, a);
@@ -785,6 +792,7 @@ function SegmentDivider({ r0, r1, a }: { r0: number; r1: number; a: number }) {
   return (
     <g pointerEvents="none" aria-hidden>
       <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#0d0903" strokeWidth={5} />
+      <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="#b8924a" strokeWidth={2.4} />
       <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke="url(#brass)" strokeWidth={2.4} />
       <circle cx={q0.x} cy={q0.y} r={3.4} fill="url(#rivet)" stroke="#2a1f08" strokeWidth={0.8} />
       <circle cx={q1.x} cy={q1.y} r={3.4} fill="url(#rivet)" stroke="#2a1f08" strokeWidth={0.8} />
