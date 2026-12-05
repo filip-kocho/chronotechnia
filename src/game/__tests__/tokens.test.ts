@@ -139,8 +139,8 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     expect(choiceKindFor(getSpace('P4.2'), s.config)).toBe('examine');
     expect(choiceKindFor(getSpace('P4.5'), s.config)).toBe(null); // the hand spot takes the basin
     const before = P(s, 0).inventory.knowledge;
-    const d = use(s, 'P4.2', { kind: 'examine', type: 'maps' });
-    expect(P(d, 0).assets.examinations).toEqual(['maps']);
+    const d = use(s, 'P4.2', { kind: 'examine', type: 'relics' });
+    expect(P(d, 0).assets.examinations).toEqual(['relics']);
     expect(P(d, 0).inventory).toMatchObject({ credits: 8, tf: 1, knowledge: before });
     expect(d.board.basins!.P4).toBe((s.board.basins?.P4 ?? 0) + 1);
     // Without a choice the spot gains Knowledge as before.
@@ -149,9 +149,9 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
 
   it('one token per type: a second Examination of the same type is refused', () => {
     const s = tokenGame();
-    P(s, 0).assets.examinations = ['maps'];
-    expect(() => use(s, 'P4.1', { kind: 'examine', type: 'maps' })).toThrow(/one per type/);
-    expect(P(use(s, 'P4.1', { kind: 'examine', type: 'tools' }), 0).assets.examinations).toEqual(['maps', 'tools']);
+    P(s, 0).assets.examinations = ['relics'];
+    expect(() => use(s, 'P4.1', { kind: 'examine', type: 'relics' })).toThrow(/one per type/);
+    expect(P(use(s, 'P4.1', { kind: 'examine', type: 'tools' }), 0).assets.examinations).toEqual(['relics', 'tools']);
     // The same rule at the M1 market.
     const m = atInstitute('M1.3');
     P(m, 0).assets.licenses = ['energy'];
@@ -160,8 +160,8 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
 
   it('RD-86 Acquisition: Era Convergence gives Contracts for the Facility types not owned, plus 2 Credits on spot 2', () => {
     const s = tokenGame();
-    P(s, 0).assets.hand = [{ id: 'PRJ-17', discount: 0 }]; // requires production + research + power
-    P(s, 0).assets.facilities = [{ id: 'FAC-13', level: 1 }]; // Windmill Array: power
+    P(s, 0).assets.hand = [{ id: 'PRJ-17', discount: 0 }]; // RD-90: requires production + research + institutional
+    P(s, 0).assets.facilities = [{ id: 'FAC-25', level: 1 }]; // Town Registry: institutional
     expect(choiceKindFor(getSpace('P3.2'), s.config)).toBe('acquire');
     const d = use(s, 'P3.2', { kind: 'acquire', cardId: 'PRJ-17', from: 'hand' });
     expect(P(d, 0).assets.hand).toEqual([]);
@@ -222,7 +222,7 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     const s = tokenGame();
     s.config.typeTokens = false;
     expect(choiceKindFor(getSpace('P4.1'), s.config)).toBe(null);
-    expect(() => use(s, 'P4.1', { kind: 'examine', type: 'maps' })).toThrow();
+    expect(() => use(s, 'P4.1', { kind: 'examine', type: 'relics' })).toThrow();
   });
 
   it('an Examination stands in for a missing Artifact type when researching a Technology, and is spent', () => {

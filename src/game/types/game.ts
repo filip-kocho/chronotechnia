@@ -213,6 +213,8 @@ export type Command =
       cardId: string | null;
       /** RD-58: build from the market, reserve into the hand, use a hand card, or start a drawn Project. */
       how?: 'take' | 'build' | 'reserve' | 'fromHand' | 'start' | 'license' | 'contract' | 'examine';
+      /** RD-90: the owned card to give up when a card limit is reached and there is a choice. */
+      replace?: string;
     }
   /** Invoke an Instant Temporal Mastery (spends a charge). Allowed before or after rotating. */
   | { type: 'USE_MASTERY'; cardId: string }
@@ -223,7 +225,7 @@ export type Command =
   /** RD-76: free exchange — 2 Materials / 2 Knowledge → 1 Credit, 1 Credit → 1 Materials / 1 Knowledge. */
   | { type: 'EXCHANGE'; give: 'materials' | 'knowledge' | 'credits'; get: 'materials' | 'knowledge' | 'credits' }
   /** RD-79: play a hand card into your field at any time on your turn (full cost / Project requirements). */
-  | { type: 'PLAY_FROM_HAND'; cardId: string }
+  | { type: 'PLAY_FROM_HAND'; cardId: string; replace?: string }
   /** RD-87: score a revealed Achievement the player meets right now (any time on their turn). */
   | { type: 'CLAIM_ACHIEVEMENT'; achievementId: string };
 

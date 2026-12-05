@@ -7,7 +7,7 @@ import { annularSector } from '../../game/utils/geometry';
 import { CATEGORY_COLOR, CATEGORY_ICON } from './cardIcons';
 import { GAIN_COLOR, GATE_GLYPH, PAY_COLOR, PROFESSION_COLOR, PROFESSION_ICON, ResourceIcon, TriangleMark } from '../ui/icons';
 
-const GATE_SYMBOL: Record<string, string> = { alpha: GATE_GLYPH.alpha, beta: GATE_GLYPH.beta, gamma: GATE_GLYPH.gamma, delta: GATE_GLYPH.delta };
+const GATE_SYMBOL: Record<string, string> = { alpha: GATE_GLYPH.alpha, beta: GATE_GLYPH.beta, gamma: GATE_GLYPH.gamma, delta: GATE_GLYPH.delta, origin: GATE_GLYPH.origin }; // RD-91: ⊙ too
 
 /** The symbols of a tile side by side, separated by "|" (OR): Gate glyphs or profession icons, centred at (0, 0). */
 export function TileSymbols({ symbols, size = 22 }: { symbols: string[]; size?: number }) {

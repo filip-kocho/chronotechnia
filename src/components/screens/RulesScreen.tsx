@@ -360,8 +360,8 @@ export function RulesScreen() {
                     Grants, and the Scientific Council (draw Agendas <i>or</i> recruit a worker) <Rd n="RD-70 / RD-80" />.
                   </li>
                   <li>
-                    <b>Future</b> — 3 Project actions, one per Project type: Mechanical, Quantum and Temporal (a double sector, open from both of
-                    its columns) <Rd n="RD-68 / RD-77" />.
+                    <b>Future</b> — 5 Project actions, one per Project type: Mechanical, Quantum, Temporal, and Biological and Structural
+                    sharing the last quarter <Rd n="RD-68 / RD-90" />.
                   </li>
                 </ul>
               </div>
@@ -452,8 +452,16 @@ export function RulesScreen() {
               </li>
             </ul>
             <p>
-              <b>Your hand</b> holds at most <b>5</b> cards and scores nothing. <b>Free play</b> <Rd n="RD-79" />: any time on your turn you may
+              <b>Your hand</b> holds at most <b>5</b> cards and scores nothing. With a full hand you may still reserve a card by discarding a
+              hand card to the bottom of its deck <Rd n="RD-93" />. <b>Free play</b> <Rd n="RD-79" />: any time on your turn you may
               play hand cards whose requirements you meet — Technologies and Facilities at full cost, Projects for free. Playable hand cards blink.
+            </p>
+            <p>
+              <b>Card limits</b> <Rd n="RD-90" />: you own at most <b>one card of each type</b> of Artifact, Technology, Facility and Project, and
+              no more Technologies than Engineers, Facilities than Architects, Projects (finished or not) than Scientists, Masteries than
+              Chronomancers and installed Wheel Enhancements than Explorers. To take one more, give up a card you own — the one of the same type,
+              or one of your choice at a worker limit. It goes to the bottom of its deck; a card a worker stands on cannot be given up. Your
+              laboratory shows each count and its limit (e.g. 2/3).
             </p>
             <p>
               <b>Open markets.</b> The Technology, Facility and Wheel Enhancement markets and the public Achievements each show players + 1 cards.
@@ -519,15 +527,15 @@ export function RulesScreen() {
             </ul>
             <h3>Acquisition — trade a card for tokens</h3>
             <p>
-              On spots 1–4 of <b>Material Recovery</b>, instead of the Materials, you may give up a Technology, Facility or Project (from your display
-              or hand; not a completed Project, not a card a worker stands on). You get an Examination / License / Contract for <b>every type that
+              On spots 1–4 of <b>Material Recovery</b>, instead of the Materials, you may give up a Technology, Facility or Project{' '}
+              <b>from your hand</b> <Rd n="RD-89" />. You get an Examination / License / Contract for <b>every type that
               card requires</b> that you neither own nor hold, plus <b>3 / 2 / 1 / 0 Credits</b> by spot. The card goes to the bottom of its deck{' '}
               <Rd n="RD-86" />.
             </p>
             <Example>
               <p>
-                On the second spot you give up the Project <b>Era Convergence</b> (needs Production, Research and Power) while owning{' '}
-                <b>Windmill Array</b> (a Power Facility). You take a Production Contract and a Research Contract, and 2 Credits.
+                On the second spot you give up the Project <b>Era Convergence</b> (needs Production, Research and Institutional) while owning{' '}
+                <b>Town Registry</b> (an Institutional Facility). You take a Production Contract and a Research Contract, and 2 Credits.
               </p>
             </Example>
           </Section>
@@ -627,16 +635,18 @@ export function RulesScreen() {
               </li>
               <li>
                 <b>Scientific Achievements</b> — public goals on open cards (players + 1). At the end of your turn you claim every one you meet; its
-                place refills at the start of the next round.
+                place refills at the start of the next round. A scored Achievement goes into your area under your Agendas; you may score at most
+                5 <Rd n="RD-94" />.
               </li>
               <li>
                 <b>Research Agendas</b> — private goals scored at the end. You start with one; the Scientific Council offers more (hold at most
-                players + 1).
+                5: a new one replaces your oldest <Rd n="RD-94" />).
               </li>
               <li>
                 <b>Wheel Enhancements</b> — tiles for your wheels. A returning Explorer on the Explorer spot installs one over a sector that shows one
                 of its symbols, paying its cost. When that sector is selected you may use any of its symbols (Level II: two, Level III: three), and a
-                Level I tile also gives a reward after your move.
+                Level I tile also gives a reward after your move. There are 15 Gate tiles (symbols α β γ δ ⊙) and 15 Profession tiles; a tile
+                showing ⊙ also works as Origin, so workers may return through it <Rd n="RD-91" />.
               </li>
             </ul>
           </Section>

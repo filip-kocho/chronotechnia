@@ -12,10 +12,10 @@ import { TYPE_ICON, typeLabel } from '../cards/cardIcons';
 const CATEGORIES: AnyCategory[] = ['artifact', 'technology', 'facility', 'project', 'mastery', 'achievement', 'agenda', 'enhancement'];
 
 const TYPES_BY_CATEGORY: Record<AnyCategory, string[]> = {
-  artifact: ['records', 'tools', 'samples', 'anomalies', 'relics', 'maps'],
+  artifact: ['records', 'tools', 'samples', 'anomalies', 'relics'],
   technology: ['energy', 'computation', 'fabrication', 'medicine', 'chronometry'],
-  facility: ['production', 'research', 'power', 'engineering'],
-  project: ['mechanical', 'quantum', 'temporal'],
+  facility: ['production', 'research', 'power', 'engineering', 'institutional'],
+  project: ['mechanical', 'quantum', 'temporal', 'biological', 'structural'],
   mastery: ['permanent', 'instant', 'triggered'],
   achievement: ['accessible', 'intermediate', 'ambitious'],
   agenda: ['specialization', 'diversification', 'reconstruction', 'industry', 'workforce', 'fractures'],

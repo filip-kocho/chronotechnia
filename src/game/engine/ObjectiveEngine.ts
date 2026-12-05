@@ -11,12 +11,22 @@ import { allMet, metricValue } from './MetricEngine';
  */
 export function claimAchievements(draft: GameState, playerIndex: number): string[] {
   const lines: string[] = [];
-  for (const id of claimableAchievements(draft, playerIndex)) lines.push(claimAchievement(draft, playerIndex, id));
+  for (const id of claimableAchievements(draft, playerIndex)) {
+    if (achievementsOf(draft, playerIndex).length >= draft.config.maxAchievements) break; // RD-94
+    lines.push(claimAchievement(draft, playerIndex, id));
+  }
   return lines;
 }
 
 /** RD-87: the revealed Achievements this player meets right now and has not claimed yet. */
+/** RD-94: the Achievements this player has scored, in order. */
+export function achievementsOf(state: GameState, playerIndex: number): string[] {
+  return Object.entries(state.achievements.claims).filter(([, c]) => c.includes(playerIndex)).map(([id]) => id);
+}
+
 export function claimableAchievements(state: GameState, playerIndex: number): string[] {
+  // RD-94: a player who has scored the maximum (5) scores no more.
+  if (achievementsOf(state, playerIndex).length >= (state.config.maxAchievements ?? Infinity)) return [];
   return state.achievements.revealed.filter(
     (id) => !(state.achievements.claims[id] ?? []).includes(playerIndex) && allMet(state, playerIndex, getAchievement(id).requires),
   );

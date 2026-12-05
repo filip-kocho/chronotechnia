@@ -31,14 +31,14 @@ describe('Phase 4 catalog', () => {
     expect(MASTERIES.some((m) => m.recharge.effects.some((e) => e.op === 'removeTf'))).toBe(true);
   });
 
-  it('30 Achievements (10 per tier), 30 Agendas (5 per theme), 27 Enhancements (12 Gate + 15 Profession), all unique', () => {
+  it('30 Achievements (10 per tier), 30 Agendas (5 per theme), 30 Enhancements (15 Gate + 15 Profession), all unique', () => {
     expect(ACHIEVEMENTS).toHaveLength(30);
     for (const t of ['accessible', 'intermediate', 'ambitious']) expect(ACHIEVEMENTS.filter((a) => a.type === t)).toHaveLength(10);
     expect(AGENDAS).toHaveLength(30);
     for (const t of ['specialization', 'diversification', 'reconstruction', 'industry', 'workforce', 'fractures']) {
       expect(AGENDAS.filter((a) => a.type === t)).toHaveLength(5);
     }
-    expect(ENHANCEMENTS.filter((e) => e.type === 'gate')).toHaveLength(12); // RD-69: four Gates
+    expect(ENHANCEMENTS.filter((e) => e.type === 'gate')).toHaveLength(15); // RD-91: α β γ δ ⊙
     expect(ENHANCEMENTS.filter((e) => e.type === 'profession')).toHaveLength(15);
     for (const list of [MASTERIES, ACHIEVEMENTS, AGENDAS, ENHANCEMENTS]) expect(new Set(list.map((c) => c.name)).size).toBe(list.length);
   });
@@ -171,12 +171,14 @@ describe('Temporal Masteries', () => {
 describe('Wheel Enhancements — sector tiles (RD-62)', () => {
   const tile = (name: string) => ENHANCEMENTS.find((e) => e.name === name)!;
 
-  it('27 tiles: Gate (four Gates, RD-69) and Profession, Levels I–III, with the designer costs', () => {
-    expect(ENHANCEMENTS).toHaveLength(27);
-    expect(ENHANCEMENTS.filter((e) => e.level === 3 && e.type === 'gate')).toHaveLength(4);
+  it('30 tiles: Gate (α β γ δ ⊙, RD-91) and Profession, Levels I–III, with the designer costs', () => {
+    expect(ENHANCEMENTS).toHaveLength(30);
+    expect(ENHANCEMENTS.filter((e) => e.level === 3 && e.type === 'gate')).toHaveLength(5);
+    expect(new Set(ENHANCEMENTS.map((e) => e.id)).size).toBe(30);
+    expect(tile('⊙ — I').effect).toEqual({ kind: 'tile', symbols: ['origin'], gain: { pile: { materials: 1, knowledge: 1 } } });
     expect(tile('β — I')).toMatchObject({ cost: { materials: 2, knowledge: 1, credits: 1 } });
     expect(tile('α | β — II')).toMatchObject({ cost: { knowledge: 1 }, discard: 'card' });
-    expect(tile('γ | δ | α — III')).toMatchObject({ discard: 'worker' });
+    expect(tile('γ | δ | ⊙ — III')).toMatchObject({ discard: 'worker' });
     expect(tile('Chronomancer — I').effect).toEqual({ kind: 'tile', symbols: ['chronomancer'], gain: { removeTf: 2 } });
   });
 
@@ -199,7 +201,7 @@ describe('Wheel Enhancements — sector tiles (RD-62)', () => {
   it('TF in the cost is taken; DW removes another worker of the player from the Lab', async () => {
     const { cardSpotsFor, performCardOperation } = await import('../engine/LabCardEngine');
     const s = setupGame();
-    const t = tile('γ | δ | α — III'); // DW
+    const t = tile('γ | δ | ⊙ — III'); // DW
     s.supply.enhancementMarket = [t.id, tile('γ | δ — II').id]; // the second costs 2 TF
     const explorer = s.workers.find((w) => w.id === 'p0-explorer-1')!;
     const before = s.workers.filter((w) => w.owner === 0).length;
@@ -216,11 +218,21 @@ describe('Wheel Enhancements — sector tiles (RD-62)', () => {
 
   it('a multi-Gate tile on the selected sector opens all its Gates for moves', () => {
     const s0 = setupGame(); // P0 Gate wheel: alpha gamma delta epsilon origin beta; CW 1 selects beta (sector 5)
-    const ab = tile('δ | α | β — III');
+    const ab = tile('δ | ⊙ | α — III'); // with β printed on the selected sector
     s0.players[0]!.gateWheel.enhancements[4] = ab.id;
     const s = applyAll(s0, [gateCw()]);
     const gates = new Set(getLegalMoves(s).filter((m) => m.kind === 'deploy').map((m) => spaceGate(s, (m.to as { spaceId: string }).spaceId)));
     expect([...gates].sort()).toEqual([0, 1, 3]); // α, β, δ
+  });
+
+  it('RD-91: a tile showing ⊙ works as Origin — Future workers may return through it', () => {
+    const s0 = setupGame();
+    s0.config.returnRequiresOriginSelected = true;
+    placeWorker(s0, 'p0-scientist-1', 'F2.1');
+    const returns = (st: typeof s0) => getLegalMoves(st).filter((m) => m.kind === 'return');
+    expect(returns(applyAll(structuredClone(s0), [gateCw()]))).toEqual([]); // β selected: no return
+    s0.players[0]!.gateWheel.enhancements[4] = tile('δ | ⊙ | α — III').id; // on the selected sector
+    expect(returns(applyAll(s0, [gateCw()])).length).toBeGreaterThan(0);
   });
 
   it('a Level I tile gives its reward when the player moves with that sector selected', () => {

@@ -173,8 +173,8 @@ describe('full multi-player sequences', () => {
         next = applyCommand(next.state, { type: 'MOVE_WORKER', workerId: back.workerId, to: back.to });
       }
       if (next.ok && next.state.turn.phase === 'decide') {
-        const pick = decisionOptions(next.state).find((o) => o.legal)?.cardId ?? null;
-        const done = applyCommand(next.state, { type: 'DECIDE', cardId: pick });
+        const o = decisionOptions(next.state).find((x) => x.legal);
+        const done = applyCommand(next.state, o ? { type: 'DECIDE', cardId: o.cardId, how: o.how, replace: o.replace?.[0] } : { type: 'DECIDE', cardId: null });
         if (!done.ok) throw new Error(done.error);
         return done.state;
       }

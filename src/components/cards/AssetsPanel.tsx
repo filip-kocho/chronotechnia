@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { CircleArrowUp, EyeOff, Hand, Play, RefreshCw } from 'lucide-react';
-import { getAgenda, getCard, getEnhancement, getMastery } from '../../game/data/cards';
+import { getAchievement, getAgenda, getCard, getEnhancement, getMastery } from '../../game/data/cards';
 import type { MoveOption } from '../../game/engine/MovementEngine';
-import { agendaScore } from '../../game/engine/ObjectiveEngine';
+import { achievementsOf, agendaScore } from '../../game/engine/ObjectiveEngine';
 import { formatPile } from '../../game/engine/ResourceEngine';
 import { activePassives } from '../../game/engine/PassiveEngine';
 import { playableFromHand } from '../../game/engine/DecisionEngine';
+import { cardCap, LIMIT_PROFESSION, roomFor, type LimitedCategory } from '../../game/engine/CardLimits';
+import { ARTIFACT_TYPES } from '../../game/types/cards';
+import { GiveUpChooser, swapNote } from './GiveUpChooser';
 import { useGameStore } from '../../game/state/gameStore';
 import type { AnyCategory } from '../../game/types/cards';
 import type { GameState, PlayerState } from '../../game/types/game';
@@ -14,7 +18,7 @@ import { CardView, Cost, TypeToken } from './CardView';
 import { WorkerPiece } from '../board/WorkerPiece';
 import { CATEGORY_COLOR, CATEGORY_ICON, TYPE_ICON, typeLabel, TYPE_COLOR } from './cardIcons';
 import { IconText, Lp } from '../ui/IconText';
-import { agendaText, passiveText } from './cardText';
+import { agendaText, conditionsText, passiveText } from './cardText';
 
 const SPOT_WORKER: Partial<Record<AnyCategory, Profession>> = {
   technology: 'engineer',
@@ -46,6 +50,8 @@ export function AssetsPanel({
   labWorkers?: { movable: Set<string>; selected: string | null; onWorker: (id: string) => void };
 }) {
   const { setInspect, dispatch } = useGameStore();
+  // RD-90: the hand card waiting for the player to choose which owned card to give up.
+  const [choosing, setChoosing] = useState<string | null>(null);
   const player = game.players[playerIndex]!;
   const { assets } = player;
   const occupant = (cardId: string) => {
@@ -53,6 +59,9 @@ export function AssetsPanel({
     return w ? game.players[w.owner]!.color : undefined;
   };
   const passives = activePassives(game, playerIndex);
+  // RD-94: scored Achievements sit in the player's area under the Agendas (at most 5).
+  const scored = achievementsOf(game, playerIndex);
+  const AchievementIcon = CATEGORY_ICON.achievement;
   const movesFor = (cardId: string) => cardMoves.filter((m) => m.to.zone === 'lab-card' && m.to.cardId === cardId && m.to.mode !== 'install');
   const installs = cardMoves.filter((m) => m.to.zone === 'lab-card' && m.to.mode === 'install');
   const canInvoke = showPrivate && (game.turn.phase === 'rotate' || game.turn.phase === 'move');
@@ -112,12 +121,38 @@ export function AssetsPanel({
     );
   };
 
+  /** RD-90: how many cards of this category the player may own (one per type; no more than the matching workers). */
+  const limitOf = (category: AnyCategory): { cap: number; why: string } | null => {
+    // RD-94: at most 5 private Agendas and 5 scored Achievements.
+    if (category === 'agenda') return { cap: game.config.maxActiveAgendas, why: 'a new Agenda replaces your oldest' };
+    if (category === 'achievement') return { cap: game.config.maxAchievements ?? 5, why: 'no more Achievements can be scored' };
+    if (!game.config.cardLimits) return null;
+    if (category === 'artifact') return { cap: ARTIFACT_TYPES.length, why: 'one Artifact of each type' };
+    if (category === 'enhancement') {
+      const n = game.workers.filter((w) => w.owner === playerIndex && w.profession === 'explorer').length;
+      return { cap: n, why: `no more installed Enhancements than Explorers (${n})` };
+    }
+    if (!(category in LIMIT_PROFESSION)) return null;
+    const cat = category as Exclude<LimitedCategory, 'artifact'>;
+    const prof = PROFESSION_LABEL[LIMIT_PROFESSION[cat]];
+    return { cap: cardCap(game, playerIndex, cat), why: `${cat === 'mastery' ? '' : 'one of each type, and '}no more than your ${prof}s` };
+  };
   const section = (category: AnyCategory, title: string, count: number, children: React.ReactNode) => {
     const Icon = CATEGORY_ICON[category];
+    const limit = limitOf(category);
+    const full = limit && count >= limit.cap;
     return (
       <div>
-        <h4 className="mb-1 flex items-center gap-1 text-[11px] uppercase tracking-[0.2em]" style={{ color: CATEGORY_COLOR[category] }} title={title}>
-          <Icon size={13} /> <span className="text-slate-500">{count}</span>
+        <h4
+          className="mb-1 flex items-center gap-1 text-[11px] uppercase tracking-[0.2em]"
+          style={{ color: CATEGORY_COLOR[category] }}
+          title={limit ? `${title} — limit ${limit.cap}: ${limit.why} (${category === 'agenda' || category === 'achievement' ? 'RD-94' : 'RD-90'})` : title}
+        >
+          <Icon size={13} />{' '}
+          <span className={full ? 'text-amber-300' : 'text-slate-500'}>
+            {count}
+            {limit ? `/${limit.cap}` : ''}
+          </span>
         </h4>
         {count > 0 && <div className="flex flex-wrap gap-2">{children}</div>}
       </div>
@@ -149,6 +184,18 @@ export function AssetsPanel({
             <Hand size={13} /> Hand <span className="text-slate-500">{hand.length}/{game.config.handLimit}</span>
             {mine && playable.size > 0 && <span className="normal-case tracking-normal text-brass-100">· {playable.size} ready to {game.config.freeHandPlay ? "play" : "use"}</span>}
           </h4>
+          {choosing && (
+            <GiveUpChooser
+              newCard={choosing}
+              candidates={roomFor(game, playerIndex, choosing).replace}
+              onCancel={() => setChoosing(null)}
+              onPick={(id) => {
+                const cardId = choosing;
+                setChoosing(null);
+                dispatch({ type: 'PLAY_FROM_HAND', cardId, replace: id });
+              }}
+            />
+          )}
           {hand.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {hand.map((h) => {
@@ -160,8 +207,12 @@ export function AssetsPanel({
                   freePlay && ready ? (
                     <button
                       className="btn-sm btn-sm-on w-full justify-center"
-                      onClick={() => dispatch({ type: 'PLAY_FROM_HAND', cardId: h.id })}
-                      title={`Play ${getCard(h.id).name} into your field (${cost})`}
+                      onClick={() => {
+                        const room = roomFor(game, playerIndex, h.id);
+                        if (room.replace.length > 1) setChoosing(h.id);
+                        else dispatch({ type: 'PLAY_FROM_HAND', cardId: h.id });
+                      }}
+                      title={`Play ${getCard(h.id).name} into your field (${cost})${swapNote(roomFor(game, playerIndex, h.id).replace)}${roomFor(game, playerIndex, h.id).replace.length > 1 ? ' — card limit reached: choose a card to give up' : ''}`}
                       aria-label={`Play ${getCard(h.id).name}`}
                     >
                       <Play size={13} /> Play ({cost})
@@ -333,6 +384,32 @@ export function AssetsPanel({
         <p className="flex items-center gap-1 text-[11px] text-slate-500" title="Research Agendas are private">
           <EyeOff size={12} /> {assets.agendas.length}
         </p>
+      )}
+
+      {section(
+        'achievement',
+        'Scored Scientific Achievements (public)',
+        scored.length,
+        scored.map((id) => {
+          const card = getAchievement(id);
+          return (
+            <button
+              key={id}
+              className="card-frame flex w-48 flex-col gap-1 rounded-lg p-2 text-left"
+              style={{ ['--cat' as string]: CATEGORY_COLOR.achievement }}
+              onClick={() => setInspect(id)}
+              title={`Scored Achievement: ${card.name}`}
+            >
+              <span className="flex items-center gap-1 font-display text-[12px] font-bold text-white">
+                <AchievementIcon size={13} color={CATEGORY_COLOR.achievement} /> {card.name}
+              </span>
+              <span className="text-[11px] leading-snug text-slate-300"><IconText text={conditionsText(card.requires)} /></span>
+              <span className="font-mono text-[11px] text-brass-100">
+                <Lp value={card.lp} size={11} />
+              </span>
+            </button>
+          );
+        }),
       )}
 
       {passives.length > 0 && (

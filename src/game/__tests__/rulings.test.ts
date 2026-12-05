@@ -109,7 +109,7 @@ describe('designer rulings 2026-11-26', () => {
     add(s0, 'p0-eng-present-out', 'engineer', 'M2.3'); // β
     const s = applyAll(s0, [gateCw]);
     // RD-69: Mechanical (single sector) is in the α column — the Engineer's spot and the light purple spot.
-    expect(targets(s, 'p0-eng-present-in')).toEqual(['F1.2', 'F1.3']);
+    expect(targets(s, 'p0-eng-present-in')).toEqual(['F1.1', 'F1.2', 'F1.3']); // RD-92: Mechanical is the Engineer's
     expect(targets(s, 'p0-eng-present-out')).toEqual([]);
     // Even a Future worker standing in the α column cannot return while α is selected.
     const s1 = game('engineer');
@@ -287,17 +287,11 @@ describe('RD-75 return track order', () => {
 });
 
 describe('RD-77 double sectors', () => {
-  it('Temporal Project spots are open from both of its Gate columns (γ and δ)', async () => {
+  it('RD-90: Temporal Project is a single sector (γ); Biological and Structural share δ', async () => {
     const { spaceGates } = await import('../engine/RotationEngine');
     const s = createGame({ seed: 3, players: [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }] });
-    for (const id of ['F3.1', 'F3.2', 'F3.3']) expect(spaceGates(s, id).sort()).toEqual([2, 3]);
+    for (const id of ['F3.1', 'F3.2', 'F3.3']) expect(spaceGates(s, id)).toEqual([2]);
+    for (const id of ['F4.1', 'F4.2', 'F5.1', 'F5.2']) expect(spaceGates(s, id)).toEqual([3]);
     expect(spaceGates(s, 'F1.1')).toEqual([0]);
-    // An Explorer in the γ column of the Present can reach Temporal's neutral spots (they sit in the δ half).
-    s.players[0]!.gateWheel.tiles = ['gamma', 'alpha', 'beta', 'delta', 'origin']; // γ selected
-    s.players[0]!.professionWheel.tiles = ['explorer', 'engineer', 'scientist', 'architect', 'chronomancer'];
-    const m5 = 'M3.3'; // Research Grants (base γ) neutral spot
-    s.workers.find((w) => w.id === 'p0-explorer-1')!.location = { zone: 'board', timeline: 'present', spaceId: m5 };
-    const targets = getLegalMoves(s).filter((m) => m.workerId === 'p0-explorer-1').map((m) => (m.to.zone === 'board' ? m.to.spaceId : m.to.zone));
-    expect(targets).toEqual(expect.arrayContaining(['F3.2', 'F3.3']));
   });
 });

@@ -26,11 +26,10 @@ import { ACHIEVEMENTS, AGENDAS, ENHANCEMENTS, MASTERIES } from './phase4Cards';
 /**
  * Chronotechnia card catalog.
  *
- * Prerequisites — RD-64 science funnel (docs/SCIENCE_DECKS.md): 6 Artifact → 5 Technology → 4 Facility →
- * 3 Project types. Every own type has six cards: two needing one type, two needing two, two needing three
- * (k = 0–1, 2–3, 4–5). The lists are balanced designs: every lower type is required equally often (Facilities
- * ±1, since 48 symbols do not split over 5 types), every pair of lower types appears on some card, and each
- * own type uses the lower types as evenly as possible.
+ * Prerequisites — RD-90 (designer ruling 2026-12-05, replacing the RD-64 funnel): Artifacts, Technologies,
+ * Facilities and Projects all have 5 types × 6 cards = 30. Every own type has six cards: two needing one type, two
+ * needing two, two needing three (k = 0–1, 2–3, 4–5). Every lower type is required 12 times, and every pair and
+ * every triple of lower types appears exactly once.
  */
 
 /** 1 = single prerequisite, 2 = pair, 3 = triple. */
@@ -83,14 +82,6 @@ const ARTIFACT_SPECS: Record<ArtifactType, ArtifactSpec[]> = {
     ['Sealed Reliquary', 'Do not open before the end of history.', [{ op: 'lp', amount: 4 }, gain({ tf: 1 })]],
     ['First Battery', 'A clay jar that still hums.', [gain({ energy: 3 })]],
   ],
-  maps: [
-    ['Portolan Chart', 'Coastlines of a sea that moved.', [gain({ materials: 1, knowledge: 1 })]],
-    ['Trade Route Map', 'Every road leads to a market.', [gain({ credits: 2 })]],
-    ['Ley Line Survey', 'Where time runs thin.', [{ op: 'cleanseWheels', amount: 1 }, gain({ energy: 1 })]],
-    ['Pilgrim Itinerary', 'Waypoints for a journey not yet taken.', [gain({ knowledge: 1, credits: 1 })]],
-    ['Buried City Plan', 'Streets under streets.', [gain({ materials: 2 }), { op: 'lp', amount: 1 }]],
-    ['Atlas of Eras', 'Every border, in every century.', [gain({ knowledge: 2, credits: 2, tf: 1 })]],
-  ],
 };
 
 export const ARTIFACTS: ArtifactCard[] = ARTIFACT_TYPES.flatMap((type, ti) =>
@@ -106,15 +97,17 @@ export const ARTIFACTS: ArtifactCard[] = ARTIFACT_TYPES.flatMap((type, ti) =>
 
 // ── TECHNOLOGIES ────────────────────────────────────────────────────────────
 /**
- * Required Artifact types per card (indices into ARTIFACT_TYPES: records, tools, samples, anomalies, relics, maps).
- * Each Artifact type is required exactly 10 times; each Technology type uses every Artifact type exactly twice.
+ * Required Artifact types per card (indices into ARTIFACT_TYPES: records, tools, samples, anomalies, relics).
+ * RD-90 (designer ruling 2026-12-05): every lower type is required 12 times — twice alone, and in every pair and
+ * every triple exactly once (the RD-30 design over five types). Each own type takes two single, two pair and two
+ * triple requirements, following one cyclic pattern.
  */
 const TECH_REQUIRES: Record<TechnologyType, number[][]> = {
-  energy: [[0], [4], [0, 5], [1, 3], [1, 2, 5], [2, 3, 4]],
-  computation: [[0], [1], [1, 5], [3, 4], [0, 2, 4], [2, 3, 5]],
-  fabrication: [[1], [2], [0, 3], [2, 5], [0, 4, 5], [1, 3, 4]],
-  medicine: [[2], [3], [0, 2], [1, 4], [0, 3, 5], [1, 4, 5]],
-  chronometry: [[3], [5], [2, 4], [4, 5], [0, 1, 2], [0, 1, 3]],
+  energy: [[0], [1], [2, 3], [1, 4], [2, 3, 4], [1, 3, 4]],
+  computation: [[1], [2], [3, 4], [0, 2], [0, 3, 4], [0, 2, 4]],
+  fabrication: [[2], [3], [0, 4], [1, 3], [0, 1, 4], [0, 1, 3]],
+  medicine: [[3], [4], [0, 1], [2, 4], [0, 1, 2], [1, 2, 4]],
+  chronometry: [[4], [0], [1, 2], [0, 3], [1, 2, 3], [0, 2, 3]],
 };
 /** Resource each type uses in place of Materials in its research cost. */
 const TECH_ACCENT: Record<TechnologyType, keyof PileSpec> = {
@@ -194,13 +187,16 @@ export const TECHNOLOGIES: TechnologyCard[] = TECHNOLOGY_TYPES.flatMap((type, ti
 // ── FACILITIES ──────────────────────────────────────────────────────────────
 /**
  * Required Technology types per card (indices into TECHNOLOGY_TYPES: energy, computation, fabrication, medicine,
- * chronometry). Technology types are required 9–10 times each; all ten pairs appear.
+ * chronometry). RD-90 (designer ruling 2026-12-05): every lower type is required 12 times — twice alone, and in every pair and
+ * every triple exactly once (the RD-30 design over five types). Each own type takes two single, two pair and two
+ * triple requirements, following one cyclic pattern.
  */
 const FACILITY_REQUIRES: Record<FacilityType, number[][]> = {
-  production: [[2], [4], [0, 1], [3, 4], [0, 2, 3], [1, 2, 4]],
-  research: [[1], [3], [0, 3], [2, 3], [0, 1, 4], [0, 2, 4]],
-  power: [[0], [1], [1, 2], [2, 4], [0, 3, 4], [1, 3, 4]],
-  engineering: [[2], [4], [0, 4], [1, 3], [0, 1, 2], [1, 2, 3]],
+  production: [[0], [1], [2, 3], [1, 4], [2, 3, 4], [1, 3, 4]],
+  research: [[1], [2], [3, 4], [0, 2], [0, 3, 4], [0, 2, 4]],
+  power: [[2], [3], [0, 4], [1, 3], [0, 1, 4], [0, 1, 3]],
+  engineering: [[3], [4], [0, 1], [2, 4], [0, 1, 2], [1, 2, 4]],
+  institutional: [[4], [0], [1, 2], [0, 3], [1, 2, 3], [0, 2, 3]],
 };
 
 const FACILITY_COST: Record<1 | 2 | 3, PileSpec> = {
@@ -249,6 +245,15 @@ const FACILITY_SPECS: Record<FacilityType, FacilitySpec[]> = {
     ['Patent Office', 'Every idea, owned.', free([gain({ credits: 4 })]), free([{ op: 'gainPer', pile: { credits: 1 }, per: 'technology', max: 6 }]), { kind: 'discount', category: 'technology', amount: 1 }],
     ['Causal Engineering Corps', 'They repair the past as they build the future.', free([{ op: 'cleanseWheels', amount: 3 }]), free([{ op: 'cleanseWheels', amount: 3 }, { op: 'removeTf', amount: 2 }]), { kind: 'freeNotch', mechanism: 'future' }],
   ],
+  // RD-90: Institutional returns — Credits, Legacy and repair of the timeline.
+  institutional: [
+    ['Town Registry', 'Every citizen, every century.', free([gain({ credits: 3 })]), free([gain({ credits: 4 }), { op: 'lp', amount: 1 }]), { kind: 'actionBonus', action: 'M3', pile: { credits: 1 } }],
+    ['Public Library', 'Open to all eras.', free([gain({ knowledge: 2, credits: 1 })]), free([gain({ knowledge: 3, credits: 2 })]), { kind: 'returnBonus', profession: 'scientist', pile: { credits: 1 } }],
+    ['Trade Exchange', 'Prices quoted in three timelines.', free([gain({ credits: 2, materials: 1 })]), free([{ op: 'gainPer', pile: { credits: 1 }, per: 'facility', max: 5 }]), { kind: 'actionBonus', action: 'P5', pile: { credits: 1 } }],
+    ['Council Chamber', 'Where the eras negotiate.', free([gain({ credits: 1 }), { op: 'cleanseWheels', amount: 1 }]), free([gain({ credits: 1 }), { op: 'removeTf', amount: 2 }]), { kind: 'returnBonus', profession: 'chronomancer', pile: { credits: 1 } }],
+    ['University', 'Tomorrow\'s scholars, taught by yesterday\'s.', free([gain({ knowledge: 3 })]), free([gain({ knowledge: 3 }), { op: 'lp', amount: 1 }]), { kind: 'discount', category: 'project', amount: 1 }],
+    ['Hall of Restoration', 'The mended timeline, on display.', free([{ op: 'removeTf', amount: 1 }, gain({ credits: 2 })]), free([{ op: 'removeTf', amount: 2 }, { op: 'lp', amount: 2 }]), { kind: 'freeNotch', mechanism: 'profession' }],
+  ],
 };
 
 export const FACILITIES: FacilityCard[] = FACILITY_TYPES.flatMap((type, ti) =>
@@ -269,13 +274,17 @@ export const FACILITIES: FacilityCard[] = FACILITY_TYPES.flatMap((type, ti) =>
 
 // ── PROJECTS ────────────────────────────────────────────────────────────────
 /**
- * Required Facility types per card (indices into FACILITY_TYPES: production, research, power, engineering).
- * Each Facility type is required exactly 9 times; each Project type uses every Facility type exactly 3 times.
+ * Required Facility types per card (indices into FACILITY_TYPES: production, research, power, engineering,
+ * institutional). RD-90 (designer ruling 2026-12-05): every lower type is required 12 times — twice alone, and in every pair and
+ * every triple exactly once (the RD-30 design over five types). Each own type takes two single, two pair and two
+ * triple requirements, following one cyclic pattern.
  */
 const PROJECT_REQUIRES: Record<ProjectType, number[][]> = {
-  mechanical: [[0], [3], [0, 3], [1, 2], [0, 1, 2], [1, 2, 3]],
-  quantum: [[0], [1], [0, 1], [2, 3], [0, 2, 3], [1, 2, 3]],
-  temporal: [[2], [3], [0, 2], [1, 3], [0, 1, 2], [0, 1, 3]],
+  mechanical: [[0], [1], [2, 3], [1, 4], [2, 3, 4], [1, 3, 4]],
+  quantum: [[1], [2], [3, 4], [0, 2], [0, 3, 4], [0, 2, 4]],
+  temporal: [[2], [3], [0, 4], [1, 3], [0, 1, 4], [0, 1, 3]],
+  biological: [[3], [4], [0, 1], [2, 4], [0, 1, 2], [1, 2, 4]],
+  structural: [[4], [0], [1, 2], [0, 3], [1, 2, 3], [0, 2, 3]],
 };
 
 const PROJECT_REWARD: Record<1 | 2 | 3, { lp: number; tr: number }> = {
@@ -289,6 +298,8 @@ const DISCIPLINE_STAGE_EFFECTS: Record<ProjectType, { research: Effect[]; implem
   mechanical: { research: [], implementation: [gain({ materials: 1 })], completion: [] },
   quantum: { research: [gain({ energy: 1, tf: 1 })], implementation: [], completion: [{ op: 'removeTf', amount: 1 }] },
   temporal: { research: [], implementation: [gain({ tf: 1 })], completion: [{ op: 'removeTf', amount: 2 }, { op: 'cleanseWheels', amount: 2 }] },
+  biological: { research: [gain({ knowledge: 1 })], implementation: [], completion: [{ op: 'removeTf', amount: 1 }] },
+  structural: { research: [], implementation: [gain({ credits: 1 })], completion: [{ op: 'lp', amount: 2 }] },
 };
 
 const STAGE_COST: Record<ProjectType, Record<1 | 2 | 3, [PileSpec, PileSpec, PileSpec]>> = {
@@ -306,6 +317,16 @@ const STAGE_COST: Record<ProjectType, Record<1 | 2 | 3, [PileSpec, PileSpec, Pil
     1: [{ knowledge: 2, energy: 1 }, { energy: 2 }, { credits: 2 }],
     2: [{ knowledge: 3, energy: 1 }, { energy: 2, materials: 1 }, { credits: 3, knowledge: 1 }],
     3: [{ knowledge: 4, energy: 1 }, { energy: 3, materials: 1 }, { credits: 4, knowledge: 1 }],
+  },
+  biological: {
+    1: [{ knowledge: 2, credits: 1 }, { materials: 1, energy: 1 }, { credits: 2 }],
+    2: [{ knowledge: 3, credits: 1 }, { materials: 2, energy: 1 }, { credits: 3 }],
+    3: [{ knowledge: 4, credits: 1 }, { materials: 2, energy: 2 }, { credits: 4, knowledge: 1 }],
+  },
+  structural: {
+    1: [{ knowledge: 2 }, { materials: 3 }, { credits: 2 }],
+    2: [{ knowledge: 2, credits: 1 }, { materials: 4 }, { credits: 3, energy: 1 }],
+    3: [{ knowledge: 3, credits: 1 }, { materials: 5, energy: 1 }, { credits: 4, energy: 1 }],
   },
 };
 
@@ -333,6 +354,22 @@ const PROJECT_NAMES: Record<ProjectType, [string, string][]> = {
     ['Chronal Stabilizer', 'The wobble, dampened.'],
     ['Era Convergence', 'Past, Present and Future, aligned.'],
     ['Origin Seal', 'The Fracture, closed at its source.'],
+  ],
+  biological: [
+    ['Seedbank Revival', 'The old harvests, regrown.'],
+    ['Restorative Clinic', 'Medicine from every century.'],
+    ['Living Canal', 'Water that cleans itself.'],
+    ['Gene Library', 'Every species, catalogued.'],
+    ['Verdant Arcology', 'A forest with floors.'],
+    ['Biosphere Reclamation', 'The planet, breathing again.'],
+  ],
+  structural: [
+    ['Bridge of Eras', 'It spans more than a river.'],
+    ['Restored Citadel', 'Walls that remember.'],
+    ['Skyline Foundation', 'Built deep, to stand long.'],
+    ['Grand Concourse', 'Every road leads here.'],
+    ['Tower of Hours', 'Its floors are numbered in years.'],
+    ['Cornerstone Accord', 'The first stone of a mended world.'],
   ],
 };
 

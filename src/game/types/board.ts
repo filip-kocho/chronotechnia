@@ -14,7 +14,7 @@ export const PROFESSIONS = ['explorer', 'engineer', 'scientist', 'architect', 'c
 export type Profession = (typeof PROFESSIONS)[number];
 
 /** RD-68: the Future's three actions — one per Project type. */
-export const DISCIPLINES = ['mechanical', 'quantum', 'temporal'] as const;
+export const DISCIPLINES = ['mechanical', 'quantum', 'temporal', 'biological', 'structural'] as const;
 export type Discipline = (typeof DISCIPLINES)[number];
 
 export type Specialization = 'preferred' | 'secondary' | 'neutral';

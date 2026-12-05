@@ -1,20 +1,18 @@
 import type { ActionId, Discipline, Mechanism, Profession } from './board';
 import type { Pile, ResourceType } from './resources';
 
-export const ARTIFACT_TYPES = ['records', 'tools', 'samples', 'anomalies', 'relics', 'maps'] as const;
+/** RD-90: five types of every science deck (5 × 6 = 30 cards each) — Maps removed. */
+export const ARTIFACT_TYPES = ['records', 'tools', 'samples', 'anomalies', 'relics'] as const;
 export type ArtifactType = (typeof ARTIFACT_TYPES)[number];
 
 export const TECHNOLOGY_TYPES = ['energy', 'computation', 'fabrication', 'medicine', 'chronometry'] as const;
 export type TechnologyType = (typeof TECHNOLOGY_TYPES)[number];
 
-export const FACILITY_TYPES = ['production', 'research', 'power', 'engineering'] as const;
+export const FACILITY_TYPES = ['production', 'research', 'power', 'engineering', 'institutional'] as const;
 export type FacilityType = (typeof FACILITY_TYPES)[number];
 
-/**
- * RD-64 science funnel: 6 Artifact → 5 Technology → 4 Facility → 3 Project types.
- * Projects have three types; the five Future disciplines of the board draw from them.
- */
-export const PROJECT_TYPES = ['mechanical', 'quantum', 'temporal'] as const;
+/** RD-90: five Project types, each with its own Future action and deck. */
+export const PROJECT_TYPES = ['mechanical', 'quantum', 'temporal', 'biological', 'structural'] as const;
 export type ProjectType = (typeof PROJECT_TYPES)[number];
 
 /** Which Project deck each Future action draws from — its own type since RD-68. */
@@ -22,6 +20,8 @@ export const PROJECT_DECK_OF: Record<Discipline, ProjectType> = {
   mechanical: 'mechanical',
   quantum: 'quantum',
   temporal: 'temporal',
+  biological: 'biological',
+  structural: 'structural',
 };
 
 export type CardCategory = 'artifact' | 'technology' | 'facility' | 'project';

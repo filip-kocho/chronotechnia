@@ -130,7 +130,7 @@ export function actionLabelParts(seg: SegmentDef, config: RuleConfig, spaceIds =
     case 'F': {
       const discipline = getSpace(spaceIds[0]!).discipline;
       const icon = (discipline && TYPE_ICON[PROJECT_DECK_OF[discipline]]) || CATEGORY_ICON.project;
-      // RD-71: each draw value once — Mechanical / Quantum (3/0→1), Temporal (3/1/0→1).
+      // Each draw value once — Mechanical / Quantum / Temporal (3/1/0→1), Biological / Structural (3/0→1) (RD-92).
       return [t(': '), UP, { icon, color: CATEGORY_COLOR.project }, t(` (${distinct(perSpot(s, draws))}→1)`)];
     }
   }

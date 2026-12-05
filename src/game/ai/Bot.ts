@@ -17,6 +17,7 @@ import {
 import { scoreBreakdown } from "../engine/ScoringEngine";
 import { applyCommand } from "../engine/TurnEngine";
 import { claimableAchievements } from "../engine/ObjectiveEngine";
+import { roomFor } from "../engine/CardLimits";
 import { PROFESSIONS, type Direction, type Mechanism } from "../types/board";
 import type { ActionChoice, Command, GameState, PlayerState } from "../types/game";
 import { RESOURCE_TYPES } from "../types/resources";
@@ -571,9 +572,11 @@ export function decideGreedy(
   w: BotWeights,
 ): Candidate | null {
   // RD-58: each option is a card plus how it is taken (build, reserve, from hand, start).
-  const options: { cardId: string | null; how?: DecisionOption["how"]; pre?: Command[] }[] = [];
+  const options: { cardId: string | null; how?: DecisionOption["how"]; pre?: Command[]; replace?: string }[] = [];
   for (const o of decisionOptions(state)) {
-    if (o.legal) options.push({ cardId: o.cardId, how: o.how });
+    // RD-90: at a card limit, try giving up each card that could make room.
+    if (o.legal && (o.replace?.length ?? 0) > 1) for (const r of o.replace!) options.push({ cardId: o.cardId, how: o.how, replace: r });
+    else if (o.legal) options.push({ cardId: o.cardId, how: o.how });
     // Designer request 2026-12-04: exchange resources when that pays for the card or token.
     else if (o.reason?.startsWith("Cannot afford")) {
       const pre = exchangesFor(state, o.cost);
@@ -583,8 +586,8 @@ export function decideGreedy(
   if (state.turn.pending?.optional || options.length === 0)
     options.push({ cardId: null });
   let best: Candidate | null = null;
-  for (const { cardId, how, pre = [] } of options) {
-    const cmd: Command = { type: "DECIDE", cardId, how };
+  for (const { cardId, how, pre = [], replace } of options) {
+    const cmd: Command = replace ? { type: "DECIDE", cardId, how, replace } : { type: "DECIDE", cardId, how };
     const after = applyAllOrNull(state, [...pre, cmd]);
     if (!after) continue;
     const value = evaluate(after, pi, w);
@@ -625,10 +628,23 @@ export function chooseTurn(
     while (again) {
       again = false;
       for (const id of playableFromHand(start, pi)) {
-        const r = applyCommand(start, { type: "PLAY_FROM_HAND", cardId: id });
-        if (r.ok && evaluate(r.state, pi, w) >= evaluate(start, pi, w)) {
-          start = r.state;
-          prefix.push({ type: "PLAY_FROM_HAND", cardId: id });
+        // RD-90: with a choice of card to give up, try each; a forced (same-type) swap needs no choice.
+        const room = roomFor(start, pi, id);
+        const tries: Command[] = room.replace.length > 1
+          ? room.replace.map((r) => ({ type: "PLAY_FROM_HAND", cardId: id, replace: r }) as Command)
+          : [{ type: "PLAY_FROM_HAND", cardId: id }];
+        let pick: { cmd: Command; state: GameState; value: number } | null = null;
+        for (const cmd of tries) {
+          const r = applyCommand(start, cmd);
+          if (!r.ok) continue;
+          const value = evaluate(r.state, pi, w);
+          if (!pick || value > pick.value) pick = { cmd, state: r.state, value };
+        }
+        // A swap must clearly pay off, or the bot would trade cards back and forth.
+        const margin = room.replace.length ? 1 : 0;
+        if (pick && pick.value >= evaluate(start, pi, w) + margin) {
+          start = pick.state;
+          prefix.push(pick.cmd);
           again = true;
           break;
         }

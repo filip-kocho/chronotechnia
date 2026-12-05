@@ -8,10 +8,10 @@ import type { Timeline } from '../types/board';
 const count = (tl: Timeline) => SPACES.filter((s) => s.timeline === tl).length;
 
 describe('main board geometry (baseline 25/15/5)', () => {
-  it('has 20 Past, 16 Present and 9 Future worker spaces (RD-59, RD-68, RD-69)', () => {
+  it('has 20 Past, 16 Present and 13 Future worker spaces (RD-59, RD-68, RD-69, RD-90)', () => {
     expect(count('past')).toBe(20);
     expect(count('present')).toBe(16);
-    expect(count('future')).toBe(9);
+    expect(count('future')).toBe(13);
   });
 
   it('RD-69: four Gates — Past has five segments with P1/P2 as the two halves of Alpha; Present four', () => {
@@ -35,15 +35,24 @@ describe('main board geometry (baseline 25/15/5)', () => {
     }
   });
 
-  it('RD-69: the Future has three actions — Mechanical and Quantum single sectors, Temporal double — three spots each', () => {
+  it('RD-90: the Future has five actions, one per Project type — the last quarter split into Biological and Structural', () => {
     const future = SEGMENTS.filter((s) => s.timeline === 'future');
-    expect(future.map((s) => [s.name, s.widthDeg])).toEqual([['Mechanical Project', 90], ['Quantum Project', 90], ['Temporal Project', 180]]);
+    expect(future.map((s) => [s.name, s.widthDeg])).toEqual([
+      ['Mechanical Project', 90], ['Quantum Project', 90], ['Temporal Project', 90], ['Biological Project', 45], ['Structural Project', 45],
+    ]);
     const disciplines = SPACES.filter((s) => s.timeline === 'future').map((s) => [s.discipline, s.baseGate]);
     expect(disciplines).toEqual([
       ['mechanical', 0], ['mechanical', 0], ['mechanical', 0],
       ['quantum', 1], ['quantum', 1], ['quantum', 1],
-      ['temporal', 2], ['temporal', 3], ['temporal', 3],
+      ['temporal', 2], ['temporal', 2], ['temporal', 2],
+      ['biological', 3], ['biological', 3],
+      ['structural', 3], ['structural', 3],
     ]);
+  });
+
+  it('RD-92: every profession has exactly one spot in the Future ring', () => {
+    const profs = SPACES.filter((s) => s.timeline === 'future').map((s) => s.preferred ?? s.secondary).filter(Boolean).sort();
+    expect(profs).toEqual(['architect', 'chronomancer', 'engineer', 'explorer', 'scientist']);
   });
 
   it('worker spots match the designer table (RD-52)', () => {
@@ -58,9 +67,12 @@ describe('main board geometry (baseline 25/15/5)', () => {
       M2: ['architect', 'engineer', 'N', 'N'],
       M3: ['explorer', 'chronomancer', 'N', 'N+1'], // RD-60, RD-70, RD-80
       M5: ['scientist', 'chronomancer', 'explorer', 'architect'], // RD-70, RD-80
-      F1: ['architect', 'engineer', 'N+1'], // RD-68
-      F2: ['scientist', 'explorer', 'N+1'],
+      // RD-92: every profession once in the Future; Mechanical and Quantum laid out like Temporal.
+      F1: ['engineer', 'N', 'N+1'],
+      F2: ['scientist', 'N', 'N+1'],
       F3: ['chronomancer', 'N', 'N+1'],
+      F4: ['explorer', 'N+1'],
+      F5: ['architect', 'N+1'],
     };
     for (const seg of SEGMENTS) {
       const got = seg.spaceIds.map((id) => {

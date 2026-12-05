@@ -1,3 +1,7 @@
+> **Superseded by RD-90 (2026-12-05):** every science deck now has 5 types × 6 cards (Maps removed; Institutional,
+> Biological and Structural added). Each lower type is required 12 times — twice alone, every pair and every triple
+> once. The lists live in `src/game/data/cards.ts`. The funnel below is kept for history.
+
 # Science decks — 6 → 5 → 4 → 3 funnel (RD-64)
 
 Status: **implemented (RD-64)**. The tables below use the research labels; the game assigns them as follows (rows were

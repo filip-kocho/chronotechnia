@@ -130,7 +130,8 @@ const ACHIEVEMENT_SPECS: Record<AchievementTier, AchSpec[]> = {
     ['Full Spectrum', 'All five sciences.', [atLeast(distinct('technology'), 5)]],
     ['Great Institute', 'Thirteen minds, one purpose.', [atLeast(M.workers, 13)]],
     ['Paradox Free', 'Restored, and unbroken.', [atLeast(M.completed, 2), atMost(M.tf, 0)]],
-    ['Hoard of Ages', 'A museum of everything.', [atLeast(owned('artifact'), 7)]],
+    // RD-90: at most 5 Artifacts (one per type) — was 7 Artifacts.
+    ['Hoard of Ages', 'A museum of everything.', [atLeast(owned('artifact'), 5), atLeast(owned('technology'), 3)]],
     ['Chrono Sovereign', 'Time answers to you.', [atLeast(owned('mastery'), 4)]],
     ['Clockwork Perfection', 'A machine without flaw.', [atLeast(owned('enhancement'), 4)]],
     ['Many Restorations', 'Three disciplines, restored.', [atLeast(M.disciplines, 3)]],
@@ -157,10 +158,11 @@ const per = (metric: Metric, lpEach: number, max: number): AgendaScoring => ({ k
 
 const AGENDA_SPECS: Record<AgendaTheme, AgendaSpec[]> = {
   specialization: [
-    ['Energy Doctrine', 'Power is the first science.', per(ofType('technology', 'energy'), 3, 12)],
-    ['Keeper of Records', 'Write everything down.', per(ofType('artifact', 'records'), 3, 9)],
-    ['Mechanical Vision', 'A world of gears.', threshold([atLeast({ m: 'completedOfDiscipline', discipline: 'mechanical' }, 2)], 12)],
-    ['Power Monopoly', 'Every light in the city is yours.', threshold([atLeast(ofType('facility', 'power'), 2)], 8)],
+    // RD-90: one card per type — these four no longer count several cards of one type.
+    ['Energy Doctrine', 'Power is the first science.', threshold([atLeast(ofType('technology', 'energy'), 1), atLeast(ofType('facility', 'power'), 1)], 9)],
+    ['Keeper of Records', 'Write everything down.', threshold([atLeast(ofType('artifact', 'records'), 1), atLeast(distinct('technology'), 2)], 8)],
+    ['Mechanical Vision', 'A world of gears.', threshold([atLeast({ m: 'completedOfDiscipline', discipline: 'mechanical' }, 1)], 9)],
+    ['Power Monopoly', 'Every light in the city is yours.', threshold([atLeast(ofType('facility', 'power'), 1), atLeast(M.level2, 2)], 8)],
     ['Temporal Specialist', 'Mend time itself.', threshold([atLeast({ m: 'completedOfDiscipline', discipline: 'temporal' }, 1)], 9)],
   ],
   diversification: [
@@ -230,7 +232,7 @@ function enhCost(text: string): { cost: PileSpec; discard?: 'card' | 'worker' } 
   return discard ? { cost, discard } : { cost };
 }
 
-const G = { α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta' } as const;
+const G = { α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', O: 'origin' } as const;
 type EnhRow = [symbols: string[], gain: TileGain | undefined, cost: string];
 const ANY: TileGain = { choice: 'anyResource' };
 const ENH_ROWS: Record<EnhancementWheel, Record<1 | 2 | 3, EnhRow[]>> = {
@@ -240,18 +242,23 @@ const ENH_ROWS: Record<EnhancementWheel, Record<1 | 2 | 3, EnhRow[]>> = {
       [[G.β], { pile: { materials: 2 } }, '2M + 1K + 1C'],
       [[G.γ], { pile: { knowledge: 2 } }, '2K + 1M + 1C'],
       [[G.δ], { pile: { energy: 2 } }, '2C + 1E + 1 TF'],
+      [[G.O], { pile: { materials: 1, knowledge: 1 } }, '2C + 1M + 1K'], // RD-91: Origin (⊙) is the fifth symbol
     ],
+    // RD-91 (designer request 2026-12-05): 15 Gate tiles — the five Gate-wheel symbols α β γ δ ⊙ in a cycle, as on the
+    // Profession wheel.
     2: [
       [[G.α, G.β], ANY, 'DC + 1K'],
       [[G.β, G.γ], ANY, '1M + 1K + 1 TF'],
       [[G.γ, G.δ], ANY, '2 TF'],
-      [[G.δ, G.α], ANY, 'DC + 1E'], // RD-69: four Gates wrap δ → α
+      [[G.δ, G.O], ANY, 'DC + 1E'],
+      [[G.O, G.α], ANY, '1C + 1K + 1 TF'],
     ],
     3: [
       [[G.α, G.β, G.γ], undefined, 'DC + 1K'],
       [[G.β, G.γ, G.δ], undefined, '2 TF'],
-      [[G.γ, G.δ, G.α], undefined, 'DW'],
-      [[G.δ, G.α, G.β], undefined, 'DC + 1E'],
+      [[G.γ, G.δ, G.O], undefined, 'DW'],
+      [[G.δ, G.O, G.α], undefined, 'DC + 1E'],
+      [[G.O, G.α, G.β], undefined, 'DW'],
     ],
   },
   profession: {
@@ -279,7 +286,7 @@ const ENH_ROWS: Record<EnhancementWheel, Record<1 | 2 | 3, EnhRow[]>> = {
   },
 };
 const SYMBOL_NAME: Record<string, string> = {
-  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ',
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', origin: '⊙',
   explorer: 'Explorer', engineer: 'Engineer', scientist: 'Scientist', architect: 'Architect', chronomancer: 'Chronomancer',
 };
 const ROMAN = { 1: 'I', 2: 'II', 3: 'III' } as const;

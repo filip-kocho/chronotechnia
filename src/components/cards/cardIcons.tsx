@@ -6,9 +6,11 @@ import {
   BatteryCharging,
   Bell,
   Building,
+  Building2,
   CircleDashed,
   Cog,
   Cpu,
+  Dna,
   Crosshair,
   Crown,
   Factory,
@@ -18,7 +20,7 @@ import {
   Hammer,
   HardHat,
   Infinity as InfinityIcon,
-  Map as MapIcon,
+  Landmark,
   Layers,
   Medal,
   Microscope,
@@ -55,7 +57,6 @@ export const TYPE_COLOR: Record<string, string> = {
   relics: '#e8616b', // red
   records: '#ecd34f', // yellow
   samples: '#5fc46a', // green
-  maps: '#3cc3d6', // cyan
   tools: '#7a7ff2', // indigo
   anomalies: '#d273d6', // magenta
   // Technologies — hues 20 / 80 / 140 / 200 / 260
@@ -69,10 +70,13 @@ export const TYPE_COLOR: Record<string, string> = {
   power: '#86d35a', // chartreuse
   research: '#5a8ef0', // blue
   engineering: '#ef6a8c', // rose
+  institutional: '#3cc3d6', // cyan (RD-90)
   // Projects — hues 160 / 280 / 320
   mechanical: '#3fc1b0', // teal
   temporal: '#b784e0', // purple
   quantum: '#ec6fb1', // pink
+  biological: '#9ad65a', // leaf green (RD-90)
+  structural: '#e0a95a', // amber (RD-90)
 };
 
 export const TYPE_ICON: Record<string, LucideIcon> = {
@@ -82,7 +86,6 @@ export const TYPE_ICON: Record<string, LucideIcon> = {
   samples: TestTube,
   anomalies: Sparkles,
   relics: Amphora,
-  maps: MapIcon,
   // Technologies
   energy: BatteryCharging,
   computation: Cpu,
@@ -94,10 +97,13 @@ export const TYPE_ICON: Record<string, LucideIcon> = {
   research: Microscope,
   power: UtilityPole,
   engineering: HardHat,
+  institutional: Landmark,
   // Projects (disciplines)
   mechanical: Cog,
   quantum: Atom,
   temporal: Orbit,
+  biological: Dna,
+  structural: Building2,
   // Masteries (ability types, spec §19)
   permanent: InfinityIcon,
   instant: Play,

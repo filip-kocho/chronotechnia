@@ -17,15 +17,15 @@ const decide = (cardId: string | null): Command => ({ type: 'DECIDE', cardId });
 
 // ── Catalog ─────────────────────────────────────────────────────────────────
 describe('card catalog', () => {
-  // RD-64 science funnel: 6 → 5 → 4 → 3 types; decks 36 / 30 / 24 / 18 (docs/SCIENCE_DECKS.md).
+  // RD-90: 5 types × 6 cards in every science deck; each lower type required 12× (twice alone, every pair and triple once).
   const dependent = [
-    { name: 'Technologies', cards: TECHNOLOGIES, own: TECHNOLOGY_TYPES, pred: ARTIFACT_TYPES as readonly string[], perPred: [10, 10] },
-    { name: 'Facilities', cards: FACILITIES, own: FACILITY_TYPES, pred: TECHNOLOGY_TYPES as readonly string[], perPred: [9, 10] },
-    { name: 'Projects', cards: PROJECTS, own: PROJECT_TYPES, pred: FACILITY_TYPES as readonly string[], perPred: [9, 9] },
+    { name: 'Technologies', cards: TECHNOLOGIES, own: TECHNOLOGY_TYPES, pred: ARTIFACT_TYPES as readonly string[], perPred: [12, 12] },
+    { name: 'Facilities', cards: FACILITIES, own: FACILITY_TYPES, pred: TECHNOLOGY_TYPES as readonly string[], perPred: [12, 12] },
+    { name: 'Projects', cards: PROJECTS, own: PROJECT_TYPES, pred: FACILITY_TYPES as readonly string[], perPred: [12, 12] },
   ];
 
-  it('deck sizes follow the funnel: 6 of each type, unique ids and names', () => {
-    for (const [cards, types] of [[ARTIFACTS, 6], [TECHNOLOGIES, 5], [FACILITIES, 4], [PROJECTS, 3]] as const) {
+  it('RD-90: every science deck has 5 types × 6 cards, unique ids and names', () => {
+    for (const [cards, types] of [[ARTIFACTS, 5], [TECHNOLOGIES, 5], [FACILITIES, 5], [PROJECTS, 5]] as const) {
       expect(cards).toHaveLength(types * 6);
       expect(new Set(cards.map((c) => c.id)).size).toBe(cards.length);
       expect(new Set(cards.map((c) => c.name)).size).toBe(cards.length);
@@ -55,6 +55,9 @@ describe('card catalog', () => {
         if (a >= b) continue;
         expect(cards.some((c) => (c.requires as string[]).includes(a) && (c.requires as string[]).includes(b))).toBe(true);
       }
+      // RD-90: every pair and every triple appears exactly once as a requirement.
+      const keys = cards.filter((c) => c.requires.length > 1).map((c) => [...c.requires].sort().join("+"));
+      expect(new Set(keys).size).toBe(keys.length);
     });
 
     it(`${name}: each own type has two single, two pair and two triple cards`, () => {
@@ -173,8 +176,8 @@ describe('M1 Research Institute (Technology market)', () => {
 describe('Future: Project acquisition', () => {
   it('draws by specialization from the space discipline and initiates the kept Project', () => {
     const s0 = setupGame();
-    placeWorker(s0, 'p0-architect-1', 'M1.1'); // M1 at α → F1.1 Mechanical (Architect preferred, RD-68)
-    let s = applyAll(s0, [gateCw1, moveTo('p0-architect-1', 'F1.1')]);
+    placeWorker(s0, 'p0-engineer-1', 'M1.1'); // M1 at α → F1.1 Mechanical (Engineer, RD-92)
+    let s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.1')]);
     const opts = s.turn.pending!.options;
     expect(opts).toHaveLength(3);
     for (const id of opts) expect(getCard(id).type).toBe('mechanical');
@@ -300,7 +303,7 @@ describe('card supply setup and saves', () => {
     expect(a.supply.technologyMarket).toHaveLength(3); // 2 players + 1 (RD-55)
     expect(a.supply.facilityMarket).toHaveLength(3);
     expect(a.supply.technologyDeck).toHaveLength(27);
-    expect(a.supply.artifactDeck).toHaveLength(36);
+    expect(a.supply.artifactDeck).toHaveLength(30);
     for (const d of PROJECT_TYPES) expect(a.supply.projectDecks[d]).toHaveLength(6);
     expect(createGame(opts).supply).toEqual(a.supply);
   });
@@ -323,11 +326,11 @@ describe('RD-55 open market cards', () => {
   const two = [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }];
   const pass = { type: 'PASS_MOVEMENT' } as const;
 
-  it('defaults scale with the player count: markets and Agendas = players + 1, TR = 6 × players', () => {
+  it('defaults scale with the player count: markets = players + 1, Agendas = 5 (RD-94), TR = 6 × players', () => {
     const s3 = createGame({ seed: 1, players: [...two, { name: 'C', color: '#f00' }] });
     expect(s3.supply.technologyMarket).toHaveLength(4);
     expect(s3.supply.facilityMarket).toHaveLength(4);
-    expect(s3.config.maxActiveAgendas).toBe(4);
+    expect(s3.config.maxActiveAgendas).toBe(5);
     expect(s3.config.trTarget).toBe(18);
     expect(s3.config).toMatchObject({ tfPenaltyPerFracture: 1, achievementFirstBonus: 0, passContamination: true });
   });

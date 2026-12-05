@@ -96,17 +96,33 @@ describe('RD-58 build, reserve or build from hand', () => {
     expect(applyCommand(s, { type: 'PLAY_CARD', cardId: 'TEC-01' } as unknown as Command).ok).toBe(false);
   });
 
-  it('a full hand (5) cannot reserve', () => {
+  it('RD-93: a full hand (5) reserves only by discarding a hand card to the bottom of its deck', () => {
     const s = atInstitute((g) => {
       g.players[0]!.assets.hand = FACILITIES.slice(0, 5).map((f) => ({ id: f.id, discount: 0 }));
     });
-    expect(decisionOptions(s).filter((o) => o.how === 'reserve').every((o) => !o.legal && /Hand full/.test(o.reason ?? ''))).toBe(true);
+    const reserves = decisionOptions(s).filter((o) => o.how === 'reserve');
+    expect(reserves.length).toBeGreaterThan(0);
+    for (const o of reserves) {
+      expect(o.legal).toBe(true);
+      expect(o.replace).toEqual(FACILITIES.slice(0, 5).map((f) => f.id));
+    }
+    const o = reserves[0]!;
+    expect(applyCommand(s, { type: 'DECIDE', cardId: o.cardId, how: 'reserve' }).ok).toBe(false); // must choose
+    const dropped = FACILITIES[2]!.id;
+    const r = applyCommand(s, { type: 'DECIDE', cardId: o.cardId, how: 'reserve', replace: dropped });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const hand = r.state.players[0]!.assets.hand!.map((h) => h.id);
+    expect(hand).toHaveLength(5);
+    expect(hand).toContain(o.cardId);
+    expect(hand).not.toContain(dropped);
+    expect(r.state.supply.facilityDeck.at(-1)).toBe(dropped);
   });
 
   it('Future (RD-67): each drawn Project can be started (Facilities owned) or reserved, like a market card', () => {
     const s0 = handGame();
-    placeWorker(s0, 'p0-architect-1', 'M1.1'); // M1 at α → F1.1 Mechanical (Architect, RD-68)
-    const s = applyAll(s0, [gateCw1, moveTo('p0-architect-1', 'F1.1')]);
+    placeWorker(s0, 'p0-engineer-1', 'M1.1'); // M1 at α → F1.1 Mechanical (Engineer, RD-92)
+    const s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.1')]);
     const pid = s.turn.pending!.options[0]!;
     const project = getProject(pid);
     // Without its Facility types: start is offered but illegal, reserve is legal.
@@ -130,8 +146,8 @@ describe('RD-58 build, reserve or build from hand', () => {
       for (const t of handProject.requires) g.players[0]!.assets.facilities.push({ id: FACILITIES.find((f) => f.type === t)!.id, level: 1 });
     });
     expect(playableFromHand(s0, 0).has(handProject.id)).toBe(true);
-    placeWorker(s0, 'p0-architect-1', 'M1.1');
-    const s = applyAll(s0, [gateCw1, moveTo('p0-architect-1', 'F1.1')]);
+    placeWorker(s0, 'p0-engineer-1', 'M1.1');
+    const s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.1')]);
     const drawn = [...s.turn.pending!.options];
     const r = applyAll(s, [decide(handProject.id, 'fromHand')]);
     expect(P(r, 0).assets.projects).toEqual([{ id: handProject.id, stage: 1 }]);
@@ -160,8 +176,8 @@ describe('RD-58 build, reserve or build from hand', () => {
       g.players[0]!.assets.hand = [{ id: handProject.id, discount: 0 }];
       for (const t of handProject.requires) g.players[0]!.assets.facilities.push({ id: FACILITIES.find((f) => f.type === t)!.id, level: 1 });
     });
-    placeWorker(s0, 'p0-architect-1', 'M1.1');
-    const s = applyAll(s0, [gateCw1, moveTo('p0-architect-1', 'F1.1')]);
+    placeWorker(s0, 'p0-engineer-1', 'M1.1');
+    const s = applyAll(s0, [gateCw1, moveTo('p0-engineer-1', 'F1.1')]);
     expect(s.turn.pending?.kind).toBe('keepProject');
     const r = applyAll(s, [decide(handProject.id, 'fromHand')]);
     expect(P(r, 0).assets.projects).toEqual([{ id: handProject.id, stage: 1 }]);
@@ -182,7 +198,9 @@ describe('RD-79 free play from the hand', () => {
 
   it('plays a Technology at full cost any time on the turn, several per turn, without ending it', () => {
     const s = fresh();
-    const [a, b] = TECHNOLOGIES.slice(0, 2);
+    // RD-90: two different Technology types, and a second Engineer so both fit.
+    const [a, b] = [TECHNOLOGIES[0], TECHNOLOGIES[6]];
+    s.workers.push({ id: 'p0-engineer-2', owner: 0, profession: 'engineer', location: { zone: 'lab-start' } });
     ownArtifactsFor(s, a!.id);
     ownArtifactsFor(s, b!.id);
     s.players[0]!.inventory = { ...rich };

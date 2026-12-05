@@ -11,6 +11,7 @@ import { buildCost, missingRequirements, ownedTypes, researchCost, spendTokens }
 import { ARTIFACT_TYPES, FACILITY_TYPES, TECHNOLOGY_TYPES, type ArtifactType, type FacilityType, type TechnologyType } from '../types/cards';
 import { gainPersonalTf } from './TemporalFractureEngine';
 import { pileOf } from './ResourceEngine';
+import { makeRoom, roomFor } from './CardLimits';
 
 const KIND_BY_SOURCE: Record<CardSource, DecisionKind> = {
   artifactDraw: 'keepArtifact',
@@ -110,7 +111,24 @@ export interface DecisionOption {
   legal: boolean;
   reason: string | null;
   cost: Pile;
+  /** RD-90: owned cards one of which is given up to take this card (empty / missing: nothing is given up). */
+  replace?: string[];
 }
+
+/** RD-93: discard a hand card to the bottom of its deck. Returns where it went. */
+function discardFromHand(draft: GameState, pi: number, cardId: string): string {
+  const hand = handOf(draft.players[pi] as PlayerState);
+  hand.splice(hand.findIndex((h) => h.id === cardId), 1);
+  const card = getCard(cardId);
+  const { supply } = draft;
+  if (card.category === 'technology') supply.technologyDeck.push(cardId);
+  else if (card.category === 'facility') supply.facilityDeck.push(cardId);
+  else supply.projectDecks[getProject(cardId).type].push(cardId);
+  return 'to the bottom of its deck';
+}
+
+/** RD-90: the ways of taking a card that put it into the laboratory (and so fall under the card limits). */
+const GAINS = new Set<DecisionHow>(['take', 'build', 'fromHand', 'start']);
 
 const handOf = (player: PlayerState) => (player.assets.hand ??= []);
 const handFull = (state: GameState, player: PlayerState) => (player.assets.hand?.length ?? 0) >= state.config.handLimit;
@@ -123,8 +141,22 @@ function priced(state: GameState, pi: number, cardId: string, discount: number, 
   const cost =
     target.category === 'technology' ? researchCost(state, pi, target, discount, resource) : buildCost(state, pi, target, discount, resource);
   const missing = missingRequirements(player, target);
-  const reason = missing.length ? `Requires ${missing.join(' + ')}` : !canAfford(player.inventory, cost) ? `Cannot afford ${formatPile(cost)}` : null;
+  const room = roomFor(state, pi, cardId);
+  const reason = missing.length
+    ? `Requires ${missing.join(' + ')}`
+    : !room.ok
+      ? room.reason
+      : !canAfford(player.inventory, cost)
+        ? `Cannot afford ${formatPile(cost)}`
+        : null;
   return { cost, reason };
+}
+
+/** Why a Project cannot be started now (Facility types, RD-90 limits), or null. */
+function projectReason(state: GameState, pi: number, cardId: string): string | null {
+  const missing = missingRequirements(state.players[pi] as PlayerState, getProject(cardId));
+  if (missing.length) return `Requires ${missing.join(' + ')}`;
+  return roomFor(state, pi, cardId).reason;
 }
 
 /** Start a Project (free once its Facility types are owned): it stands at Initiated and resolves its initiation effects. */
@@ -141,13 +173,24 @@ function startProject(draft: GameState, pi: number, cardId: string, where: strin
 
 /** The pending decision's options with legality and the exact price for the active player. */
 export function decisionOptions(state: GameState): DecisionOption[] {
+  const pi = state.currentPlayer;
+  return rawOptions(state).map((o) => {
+    if (!GAINS.has(o.how)) return o;
+    const room = roomFor(state, pi, o.cardId);
+    if (!room.ok) return o.legal ? { ...o, legal: false, reason: room.reason } : o;
+    return room.replace.length ? { ...o, replace: room.replace } : o;
+  });
+}
+
+function rawOptions(state: GameState): DecisionOption[] {
   const pending = state.turn.pending;
   if (!pending) return [];
   const pi = state.currentPlayer;
   const player = state.players[pi] as PlayerState;
   const hand = state.config.cardHand ? (player.assets.hand ?? []) : [];
+  // RD-93: a full hand no longer blocks a reserve — one hand card is discarded (to the bottom of its deck) for it.
   const full = handFull(state, player);
-  const fullReason = `Hand full (${state.config.handLimit} cards)`;
+  const discard = full ? (player.assets.hand ?? []).map((h) => h.id) : undefined;
 
   if (pending.kind === 'researchTechnology' || pending.kind === 'buildFacility') {
     const out: DecisionOption[] = [];
@@ -155,7 +198,7 @@ export function decisionOptions(state: GameState): DecisionOption[] {
       const p = priced(state, pi, cardId, pending.discount, pending.discountResource);
       out.push({ cardId, how: 'build', legal: p.reason === null, reason: p.reason, cost: p.cost });
       // RD-58: instead of building, reserve the card into the hand (no discount later).
-      if (state.config.cardHand) out.push({ cardId, how: 'reserve', legal: !full, reason: full ? fullReason : null, cost: emptyPile() });
+      if (state.config.cardHand) out.push({ cardId, how: 'reserve', legal: true, reason: null, cost: emptyPile(), ...(discard ? { replace: discard } : {}) });
     }
     const category = pending.kind === 'researchTechnology' ? 'technology' : 'facility';
     out.push(...tokenOptions(state, pi, pending.kind, pending.discount, pending.fromDeck));
@@ -171,16 +214,16 @@ export function decisionOptions(state: GameState): DecisionOption[] {
     // RD-67: like Technologies and Facilities, every drawn Project can be started now (free; its Facility types
     // must be owned) or reserved into the hand.
     const out: DecisionOption[] = pending.options.flatMap((cardId) => {
-      const missing = missingRequirements(player, getProject(cardId));
+      const reason = projectReason(state, pi, cardId);
       return [
-        { cardId, how: 'start' as const, legal: missing.length === 0, reason: missing.length ? `Requires ${missing.join(' + ')}` : null, cost: emptyPile() },
-        { cardId, how: 'reserve' as const, legal: !full, reason: full ? fullReason : null, cost: emptyPile() },
+        { cardId, how: 'start' as const, legal: reason === null, reason, cost: emptyPile() },
+        { cardId, how: 'reserve' as const, legal: true, reason: null, cost: emptyPile(), ...(discard ? { replace: discard } : {}) },
       ];
     });
     for (const h of hand) {
       if (getCard(h.id).category !== 'project') continue;
-      const missing = missingRequirements(player, getProject(h.id));
-      out.push({ cardId: h.id, how: 'fromHand', legal: missing.length === 0, reason: missing.length ? `Requires ${missing.join(' + ')}` : null, cost: emptyPile() });
+      const reason = projectReason(state, pi, h.id);
+      out.push({ cardId: h.id, how: 'fromHand', legal: reason === null, reason, cost: emptyPile() });
     }
     return out;
   }
@@ -190,7 +233,7 @@ export function decisionOptions(state: GameState): DecisionOption[] {
 }
 
 /** Resolve the pending decision (mutates the draft). Throws RuleError for an illegal pick. */
-export function resolveDecision(draft: GameState, cardId: string | null, how?: DecisionHow): string[] {
+export function resolveDecision(draft: GameState, cardId: string | null, how?: DecisionHow, replace?: string): string[] {
   const pending = draft.turn.pending;
   if (!pending) throw new RuleError('There is no card decision to make.');
   const pi = draft.currentPlayer;
@@ -204,7 +247,8 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
     lines.push('Took nothing');
   } else {
     const matching = options.filter((o) => o.cardId === cardId && (!how || o.how === how));
-    const opt = matching.find((o) => o.legal) ?? matching[0];
+    // Without a choice of card to give up, prefer a way that needs none (RD-90 / RD-93).
+    const opt = matching.find((o) => o.legal && (replace || (o.replace?.length ?? 0) <= 1)) ?? matching.find((o) => o.legal) ?? matching[0];
     if (!opt) throw new RuleError('That card is not one of the options.');
     if (!opt.legal) throw new RuleError(opt.reason ?? 'Illegal choice.');
     chosen = opt;
@@ -216,13 +260,24 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
     const name = getCard(cardId).name;
     const category = getCard(cardId).category;
     const kindName = category === 'project' ? 'Project' : category === 'technology' ? 'Technology' : 'Facility';
+    // RD-90: make room first (the card of the same type, or the one the player chose, goes to its deck bottom).
+    const gaveUp = GAINS.has(opt.how) && pending.kind !== 'keepAgenda' ? makeRoom(draft, pi, cardId, replace) : '';
+    const before = lines.length;
     if (opt.how === 'fromHand') {
       const hand = handOf(player);
       hand.splice(hand.findIndex((h) => h.id === cardId), 1);
     }
     if (opt.how === 'reserve') {
+      // RD-93: with a full hand, the chosen hand card is discarded first.
+      let dropped = '';
+      if (handFull(draft, player)) {
+        const hand = handOf(player);
+        const pick = replace && hand.some((h) => h.id === replace) ? replace : null;
+        if (!pick) throw new RuleError(`Your hand is full (${draft.config.handLimit}): choose a hand card to discard.`);
+        dropped = ` (discarded ${getCard(pick).name}: ${discardFromHand(draft, pi, pick)})`;
+      }
       handOf(player).push({ id: cardId, discount: 0 });
-      lines.push(`Reserved ${kindName} ${name} into hand`);
+      lines.push(`Reserved ${kindName} ${name} into hand${dropped}`);
     } else if (opt.how === 'fromHand' && category === 'technology') {
       payCost(player, opt.cost, name);
       lines.push(`Researched Technology ${name} from hand for ${formatPile(opt.cost)}${addTechnology(player, cardId)}`);
@@ -267,6 +322,7 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
         break;
       }
     }
+    if (gaveUp && lines.length > before) lines[lines.length - 1] += gaveUp;
   }
 
   // Unchosen drawn cards go to the bottom of their deck; a market card taken leaves its place empty.
@@ -304,26 +360,28 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
  * RD-79: play a hand card straight into the field (any time on your turn): a Technology / Facility at full
  * cost with its requirements, a Project free once its Facility types are owned. Returns the log line.
  */
-export function playFromHand(draft: GameState, pi: number, cardId: string): string {
+export function playFromHand(draft: GameState, pi: number, cardId: string, replace?: string): string {
   const player = draft.players[pi] as PlayerState;
   const hand = handOf(player);
   const at = hand.findIndex((h) => h.id === cardId);
   if (at < 0) throw new RuleError('That card is not in your hand.');
   const card = getCard(cardId);
   if (card.category === 'project') {
-    const missing = missingRequirements(player, getProject(cardId));
-    if (missing.length) throw new RuleError(`Requires ${missing.join(' + ')}`);
+    const reason = projectReason(draft, pi, cardId);
+    if (reason) throw new RuleError(reason);
+    const gaveUp = makeRoom(draft, pi, cardId, replace);
     hand.splice(at, 1);
-    return startProject(draft, pi, cardId, ' from hand');
+    return startProject(draft, pi, cardId, ' from hand') + gaveUp;
   }
   const p = priced(draft, pi, cardId, 0);
   if (p.reason) throw new RuleError(p.reason);
+  const gaveUp = makeRoom(draft, pi, cardId, replace);
   hand.splice(at, 1);
   payCost(player, p.cost, card.name);
   if (card.category === 'technology') {
-    return `Researched Technology ${card.name} from hand for ${formatPile(p.cost)}${addTechnology(player, cardId)}`;
+    return `Researched Technology ${card.name} from hand for ${formatPile(p.cost)}${addTechnology(player, cardId)}${gaveUp}`;
   }
-  return `Constructed Facility ${card.name} from hand for ${formatPile(p.cost)}${addFacility(player, cardId)}`;
+  return `Constructed Facility ${card.name} from hand for ${formatPile(p.cost)}${addFacility(player, cardId)}${gaveUp}`;
 }
 
 export function playableFromHand(state: GameState, playerIndex: number): Set<string> {
@@ -331,7 +389,7 @@ export function playableFromHand(state: GameState, playerIndex: number): Set<str
   const out = new Set<string>();
   for (const h of player.assets.hand ?? []) {
     if (getCard(h.id).category === 'project') {
-      if (missingRequirements(player, getProject(h.id)).length === 0) out.add(h.id);
+      if (projectReason(state, playerIndex, h.id) === null) out.add(h.id);
     } else if (priced(state, playerIndex, h.id, 0).reason === null) out.add(h.id);
   }
   return out;
@@ -342,7 +400,7 @@ export function marketActionPossible(state: GameState, pi: number, kind: 'resear
   const player = state.players[pi] as PlayerState;
   const market = kind === 'researchTechnology' ? state.supply.technologyMarket : state.supply.facilityMarket;
   const resource: ResourceType = kind === 'researchTechnology' ? 'knowledge' : 'materials';
-  if (state.config.cardHand && market.length > 0 && !handFull(state, player)) return true;
+  if (state.config.cardHand && market.length > 0) return true; // RD-93: a full hand discards to reserve
   if (market.some((id) => priced(state, pi, id, discount, resource).reason === null)) return true;
   if (tokenOptions(state, pi, kind, discount, false).some((o) => o.legal)) return true; // RD-81
   const category = kind === 'researchTechnology' ? 'technology' : 'facility';

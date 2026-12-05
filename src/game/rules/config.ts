@@ -92,6 +92,8 @@ export interface RuleConfig {
   achievementMode: 'openCards' | 'fixedTiers';
   /** RD-56: public Achievements on display (openCards mode). */
   achievementDisplaySize: number;
+  /** RD-94: the most Achievements one player may score (scored cards sit in their area under the Agendas). */
+  maxAchievements: number;
   /**
    * RD-57 / RD-58 (designer ruling): at M1 / M2 a player researches / builds a market card now (with the spot
    * discount), builds one from their hand (full cost), or reserves a market card into the hand. A Future
@@ -116,6 +118,11 @@ export interface RuleConfig {
   typeTokenCosts: { examine: number; license: number; contract: number };
   /** RD-58: most cards a hand may hold. */
   handLimit: number;
+  /**
+   * RD-90: one card per type of Artifact / Technology / Facility / Project, and no more Technologies, Facilities,
+   * Projects, Masteries and Wheel Enhancements than Engineers, Architects, Scientists, Chronomancers and Explorers.
+   */
+  cardLimits: boolean;
   /**
    * RD-60 (designer ruling): every action is mandatory — a worker may only move to a spot whose action it can
    * carry out, and must carry it out (recruit, exchange, take a card). Off = the older optional actions.
@@ -198,7 +205,8 @@ export const DEFAULT_CONFIG: RuleConfig = {
   // RD-55: 1 LP lost per personal Fracture.
   tfPenaltyPerFracture: 1,
   trTarget: 12, // 6 × players (set by makeConfig)
-  maxActiveAgendas: 3, // players + 1 (set by makeConfig)
+  maxActiveAgendas: 5, // RD-94: at most 5 private Agendas (a new one replaces the oldest)
+  maxAchievements: 5, // RD-94
   projectCompletion: 'lab',
   boardLayout: 'baseline-25-15-5',
   startingWorkersPerProfession: 1,
@@ -222,6 +230,7 @@ export const DEFAULT_CONFIG: RuleConfig = {
   typeTokens: true, // RD-81
   typeTokenCosts: { examine: 3, license: 4, contract: 5 }, // RD-85: 1/2/3/4, 2/3/4/5, 3/4/5/6 Credits by spot
   handLimit: 5, // RD-58
+  cardLimits: true, // RD-90
   mandatoryActions: true,
   wheelLayout: 'random',
   recalibrate: true,
@@ -247,7 +256,6 @@ export function makeConfig(overrides: Partial<RuleConfig> = {}): RuleConfig {
   };
   if (overrides.trTarget === undefined) config.trTarget = defaultTrTarget(config.playerCount);
   if (overrides.marketSize === undefined) config.marketSize = defaultPerPlayerPlusOne(config.playerCount);
-  if (overrides.maxActiveAgendas === undefined) config.maxActiveAgendas = defaultPerPlayerPlusOne(config.playerCount);
   if (overrides.enhancementMarketSize === undefined) config.enhancementMarketSize = defaultPerPlayerPlusOne(config.playerCount);
   if (overrides.achievementDisplaySize === undefined) config.achievementDisplaySize = defaultPerPlayerPlusOne(config.playerCount);
   if (!Number.isInteger(config.playerCount) || config.playerCount < MIN_PLAYERS || config.playerCount > MAX_PLAYERS) {

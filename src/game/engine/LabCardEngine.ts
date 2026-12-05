@@ -81,6 +81,10 @@ export function cardSpotsFor(state: GameState, worker: Worker): CardSpotOption[]
     case 'explorer':
       // RD-61: one Explorer spot per player; it stays occupied until that Explorer is deployed again.
       if (occupied.has(explorerSpotId(pi))) break;
+      // RD-90: no more installed Enhancements than Explorers — at the limit a tile can only replace one of yours.
+      const installed = [...player.gateWheel.enhancements, ...player.professionWheel.enhancements].filter(Boolean).length;
+      const explorers = state.workers.filter((w) => w.owner === pi && w.profession === 'explorer').length;
+      const atLimit = !!state.config.cardLimits && installed >= explorers;
       for (const id of state.supply.enhancementMarket) {
         const card = getEnhancement(id);
         if (!discardPossible(state, worker, card.discard)) continue;
@@ -89,6 +93,7 @@ export function cardSpotsFor(state: GameState, worker: Worker): CardSpotOption[]
         const cost = { ...toPile(card.cost), tf: 0 };
         for (let sector = 0; sector < size; sector++) {
           if (!tileFits(player, card, sector)) continue; // a tile replaces a sector showing one of its symbols
+          if (atLimit && !(card.type === 'gate' ? player.gateWheel : player.professionWheel).enhancements[sector]) continue;
           out.push({ cardId: id, mode: 'install', cost, sector, label: `install ${card.name} on ${card.type} sector ${sector}` });
         }
       }

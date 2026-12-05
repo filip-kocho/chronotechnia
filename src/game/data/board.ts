@@ -126,13 +126,18 @@ const SEGMENT_SPECS: SegmentSpec[] = [
     // RD-80: the second secondary spot is the Architect's (was a second Chronomancer spot).
     spaces: [{ preferred: 'scientist', tf: 0 }, { preferred: 'chronomancer', tf: 0 }, { secondary: 'explorer', tf: 0 }, { secondary: 'architect', tf: 0 }] }, // RD-69: Agenda OR recruit
 
-  // ── FUTURE — RD-68 / RD-69: one action per Project type; Mechanical and Quantum single sectors, Temporal double.
+  // ── FUTURE — RD-68 / RD-69 / RD-90: one action per Project type (five).
   { id: 'F1', timeline: 'future', actionId: 'F', name: 'Mechanical Project', startDeg: -45, widthDeg: 90,
-    spaces: future('mechanical', { prefer: 'architect' }, { prefer: 'engineer' }, 'tfGate') }, // RD-71: both primary (draw 3)
+    spaces: future('mechanical', { prefer: 'engineer' }, 'energy', 'tfGate') }, // RD-92: like Temporal
   { id: 'F2', timeline: 'future', actionId: 'F', name: 'Quantum Project', startDeg: 45, widthDeg: 90,
-    spaces: future('quantum', { prefer: 'scientist' }, { prefer: 'explorer' }, 'tfGate') }, // RD-71: both primary (draw 3)
-  { id: 'F3', timeline: 'future', actionId: 'F', name: 'Temporal Project', startDeg: 135, widthDeg: 180,
+    spaces: future('quantum', { prefer: 'scientist' }, 'energy', 'tfGate') }, // RD-92: like Temporal
+  { id: 'F3', timeline: 'future', actionId: 'F', name: 'Temporal Project', startDeg: 135, widthDeg: 90,
     spaces: future('temporal', { prefer: 'chronomancer' }, 'energy', 'tfGate') },
+  // RD-90: five Project types — the last quarter is split (like Alpha in the Past) into Biological and Structural.
+  { id: 'F4', timeline: 'future', actionId: 'F', name: 'Biological Project', startDeg: 225, widthDeg: 45,
+    spaces: future('biological', { prefer: 'explorer' }, 'tfGate') }, // RD-92: each profession once in the Future
+  { id: 'F5', timeline: 'future', actionId: 'F', name: 'Structural Project', startDeg: 270, widthDeg: 45,
+    spaces: future('structural', { prefer: 'architect' }, 'tfGate') },
 ];
 
 const mod = (a: number, m: number) => ((a % m) + m) % m;

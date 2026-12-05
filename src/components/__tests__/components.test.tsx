@@ -89,18 +89,18 @@ describe('CardView', () => {
 });
 
 describe('CardView for every design', () => {
-  it('renders all 225 cards without crashing (regression: Achievement conditions)', async () => {
+  it('renders all 240 cards without crashing (regression: Achievement conditions)', async () => {
     const { ALL_CARDS } = await import('../../game/data/cards');
     for (const c of ALL_CARDS) {
       const { unmount } = render(<CardView cardId={c.id} />);
       unmount();
     }
-    expect(ALL_CARDS).toHaveLength(225); // RD-64: 108 science cards; RD-69: 27 Enhancements
+    expect(ALL_CARDS).toHaveLength(240); // RD-90: 120 science cards; RD-91: 30 Enhancements
   });
 });
 
 describe('MainBoard', () => {
-  it('renders 45 worker spaces and makes legal ones clickable', () => {
+  it('renders 49 worker spaces and makes legal ones clickable', () => {
     const game = createGame({ seed: 'mb', players: [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }] });
     const onSpace = vi.fn();
     const ui: BoardInteraction = {
@@ -114,7 +114,7 @@ describe('MainBoard', () => {
       onOrigin: () => {},
     };
     const { container } = render(<MainBoard game={game} ui={ui} />);
-    expect(container.querySelectorAll('circle[r="20"], circle[r="23"]').length).toBe(45); // RD-69: 20 Past + 16 Present + 9 Future
+    expect(container.querySelectorAll('circle[r="20"], circle[r="23"]').length).toBe(49); // RD-90: 20 Past + 16 Present + 13 Future
     // RD-52: each spot's tooltip names its action and what it gives.
     expect(container.innerHTML).toContain('P3.1 — Material Recovery');
     expect(container.innerHTML).toContain('+4 materials');

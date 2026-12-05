@@ -102,13 +102,16 @@ export function computeMoves(state: GameState, playerIndex: number): MoveOption[
   const wideGate = selectedEffects(state, playerIndex, 'adjacentGates').length > 0;
   // The active column(s): the selected Gate (plus neighbours with that Enhancement); Origin = all or none.
   let columns: Set<number> | 'all';
+  const gateSymbols = selectedSymbols(state, playerIndex, 'gate');
+  // RD-91: a tile showing ⊙ also works as Origin (returns), wherever it is installed.
+  const originOpen = gateTile === 'origin' || gateSymbols.includes('origin');
   // Origin as a portal opens no column: it is the return sector (RD-50).
-  if (gateTile === 'origin') columns = config.originGateDeployment === 'wild' ? 'all' : new Set();
+  if (gateTile === 'origin' && config.originGateDeployment === 'wild') columns = 'all';
   else {
-    const g = GATE_IDS.indexOf(gateTile);
-    columns = new Set(wideGate ? [g, (g + 1) % RING_POSITIONS, (g + RING_POSITIONS - 1) % RING_POSITIONS] : [g]);
-    // RD-62: a multi-Gate tile lets the player use any of its Gates.
-    for (const sym of selectedSymbols(state, playerIndex, 'gate')) {
+    const g = GATE_IDS.indexOf(gateTile as (typeof GATE_IDS)[number]);
+    columns = new Set(g < 0 ? [] : wideGate ? [g, (g + 1) % RING_POSITIONS, (g + RING_POSITIONS - 1) % RING_POSITIONS] : [g]);
+    // RD-62: a multi-Gate tile lets the player use any of its Gates (RD-91: also on the Origin sector).
+    for (const sym of gateSymbols) {
       const k = GATE_IDS.indexOf(sym as (typeof GATE_IDS)[number]);
       if (k >= 0) columns.add(k);
     }
@@ -167,10 +170,10 @@ export function computeMoves(state: GameState, playerIndex: number): MoveOption[
         }
       }
     } else if (tl === 'future') {
-      if (config.returnRequiresOriginSelected && gateTile !== 'origin') continue;
+      if (config.returnRequiresOriginSelected && !originOpen) continue;
       if (config.originGateDeployment === 'portal') {
         // RD-50: returns happen only through the Origin sector — from any Future space.
-        if (gateTile !== 'origin') continue;
+        if (!originOpen) continue;
       } else if (!spaceGates(state, (w.location as Extract<WorkerLocation, { zone: 'board' }>).spaceId).some(mayLeave)) continue;
       options.push(...returnOptions(state, playerIndex, w));
     }
@@ -322,12 +325,11 @@ export function recalibrateOptions(state: GameState): RecalibrateOption[] {
   const player = state.players[pi] as PlayerState;
   const gate = selectedGate(player);
   const columns = new Set<number>();
-  if (gate !== 'origin') {
-    columns.add(GATE_IDS.indexOf(gate));
-    for (const sym of selectedSymbols(state, pi, 'gate')) {
-      const k = GATE_IDS.indexOf(sym as (typeof GATE_IDS)[number]);
-      if (k >= 0) columns.add(k);
-    }
+  if (gate !== 'origin') columns.add(GATE_IDS.indexOf(gate));
+  // RD-62 / RD-91: every Gate on the selected tile, also on the Origin sector.
+  for (const sym of selectedSymbols(state, pi, 'gate')) {
+    const k = GATE_IDS.indexOf(sym as (typeof GATE_IDS)[number]);
+    if (k >= 0) columns.add(k);
   }
   const professions = new Set<string>([selectedProfession(state, pi), ...selectedSymbols(state, pi, 'profession')]);
   const out: RecalibrateOption[] = [];

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Ban, Check, Hand } from 'lucide-react';
 import { decisionOptions, type DecisionOption } from '../../game/engine/DecisionEngine';
 import { formatPile } from '../../game/engine/ResourceEngine';
@@ -5,6 +6,7 @@ import { useGameStore } from '../../game/state/gameStore';
 import type { GameState } from '../../game/types/game';
 import { CardView, Cost, TypeToken } from './CardView';
 import { typeLabel } from './cardIcons';
+import { GiveUpChooser, swapNote } from './GiveUpChooser';
 
 const TITLE: Record<string, string> = {
   keepArtifact: 'Keep one Artifact',
@@ -27,6 +29,8 @@ const VERB: Record<string, string> = {
 /** The paused card decision after a worker lands on a card action. */
 export function DecisionPanel({ game }: { game: GameState }) {
   const { dispatch, setInspect } = useGameStore();
+  // RD-90: the option waiting for the player to choose which owned card to give up.
+  const [choosing, setChoosing] = useState<DecisionOption | null>(null);
   const pending = game.turn.pending;
   if (!pending) return null;
   const options = decisionOptions(game);
@@ -59,8 +63,11 @@ export function DecisionPanel({ game }: { game: GameState }) {
         key={o.how}
         className="btn-sm btn-sm-on flex-1 justify-center disabled:opacity-40"
         disabled={!o.legal}
-        onClick={() => dispatch({ type: 'DECIDE', cardId: o.cardId, how: o.how })}
-        title={o.reason ?? `${label}${science && o.how !== 'reserve' ? ` for ${formatPile(o.cost)}` : ''}`}
+        onClick={() => ((o.replace?.length ?? 0) > 1 ? setChoosing(o) : dispatch({ type: 'DECIDE', cardId: o.cardId, how: o.how }))}
+        title={
+          o.reason ??
+          `${label}${science && o.how !== 'reserve' ? ` for ${formatPile(o.cost)}` : ''}${swapNote(o.replace)}${(o.replace?.length ?? 0) > 1 ? (o.how === 'reserve' ? ' — hand full: choose a hand card to discard' : ' — card limit reached: choose a card to give up') : ''}`
+        }
         aria-label={`${label}: this card`}
       >
         <Icon size={13} />
@@ -76,7 +83,7 @@ export function DecisionPanel({ game }: { game: GameState }) {
         <p className="text-[11px] text-slate-400">
           {pending.fromDeck ? 'Revealed from the deck; the rest go to the bottom.' : 'From the face-up market; its place refills at the start of the next round.'}
           {pending.discount > 0 && ` Building from the market gets −${pending.discount} ${pending.discountResource ?? 'on any resource'}.`}
-          {handMode && science && ` Or reserve one market card into your hand (hand ${hand}/${game.config.handLimit}); hand cards are built here later at full cost.`}
+          {handMode && science && ` Or reserve one market card into your hand (hand ${hand}/${game.config.handLimit}${hand >= game.config.handLimit ? ' — full: you will discard one' : ''}); hand cards are built here later at full cost.`}
           {handMode && pending.kind === 'keepProject' && ` Start a Project now (you must own its Facility types) or reserve it into your hand (${hand}/${game.config.handLimit}); hand Projects can be started here later.`}
           {!handMode && science && ' Requirements need owned types only — nothing is consumed.'}
           {pending.kind === 'keepAgenda' &&
@@ -84,6 +91,18 @@ export function DecisionPanel({ game }: { game: GameState }) {
             ` You hold ${game.config.maxActiveAgendas}: the new one replaces your oldest.`}
         </p>
       </div>
+      {choosing && (
+        <GiveUpChooser
+          newCard={choosing.cardId}
+          hand={choosing.how === 'reserve'}
+          candidates={choosing.replace ?? []}
+          onCancel={() => setChoosing(null)}
+          onPick={(id) => {
+            setChoosing(null);
+            dispatch({ type: 'DECIDE', cardId: choosing.cardId, how: choosing.how, replace: id });
+          }}
+        />
+      )}
       <div className="flex max-h-[420px] flex-wrap gap-2 overflow-y-auto pr-1">
         {drawn.map((id) => {
           const opts = options.filter((o) => o.cardId === id && o.how !== 'fromHand');

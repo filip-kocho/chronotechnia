@@ -54,11 +54,11 @@ export function deserializeGame(json: string): GameState {
   const required = ['config', 'players', 'workers', 'board', 'turn', 'currentPlayer', 'turnNumber'] as const;
   for (const key of required) if (data[key] === undefined) throw new Error(`Save data missing "${key}"`);
 
-  // RD-64 changed the science card catalog (6/5/4/3 types). Saves dealt from the old catalog name cards that no
-  // longer exist or now mean other cards, so they are refused rather than loaded wrongly.
+  // RD-64 and RD-90 changed the science card catalog (now 5 types × 6 cards in every deck). Saves dealt from an older
+  // catalog name cards that no longer exist or now mean other cards, so they are refused rather than loaded wrongly.
   const decks = (data.supply as { projectDecks?: Record<string, unknown> } | undefined)?.projectDecks;
-  if (decks && 'biological' in decks) {
-    throw new Error('this game was saved with the card catalog from before the science funnel (RD-64); please start a new game');
+  if (decks && !('structural' in decks)) {
+    throw new Error('this game was saved with the card catalog from before five types per deck (RD-90); please start a new game');
   }
   // RD-68 rebuilt the Future (three actions, nine spots): a worker standing on a spot that no longer exists
   // cannot be placed, so such saves are refused.

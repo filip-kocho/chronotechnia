@@ -1,4 +1,4 @@
-import { getArtifact, getMastery } from '../data/cards';
+import { getArtifact, getCard, getMastery } from '../data/cards';
 import { PROFESSION_RETURN_REWARD, SEGMENT_BY_ID, getSpace } from '../data/board';
 import type { Direction, Mechanism, WorkerSpaceDef } from '../types/board';
 import type { ActionChoice, Command, CommandResult, GameState, LogEntry, MoveTarget, PlayerState, TilePicks, Worker } from '../types/game';
@@ -23,6 +23,7 @@ import { chargedWithHook, spendCharge, triggerEffects, useInstant } from './Mast
 import { sectorEnhancement, selectedEffects, tileChoicesNeeded } from './EnhancementEngine';
 import { claimAchievement, claimableAchievements, claimAchievements } from './ObjectiveEngine';
 import { checkEndgame } from './EndgameEngine';
+import { giveUpCard, roomFor } from './CardLimits';
 import { MARKET_IDS, refillAtRoundStart, replaceMarket, rotateMarkets } from './CardEngine';
 import { cloneState } from '../utils/clone';
 import { toPile } from './EffectEngine';
@@ -195,7 +196,7 @@ function applyCommandUnsafe(state: GameState, command: Command): CommandResult {
     case 'DECIDE': {
       if (state.turn.phase !== 'decide' || !state.turn.pending) return { ok: false, error: 'There is no card decision to make.' };
       const draft = clone(state);
-      for (const line of resolveDecision(draft, command.cardId, command.how)) log(draft, 'card', line);
+      for (const line of resolveDecision(draft, command.cardId, command.how, command.replace)) log(draft, 'card', line);
       draft.turn.phase = 'move';
       collectFromRotatedWheel(draft);
       endTurn(draft);
@@ -229,7 +230,7 @@ function applyCommandUnsafe(state: GameState, command: Command): CommandResult {
       if (state.turn.phase !== 'rotate' && state.turn.phase !== 'move') return { ok: false, error: 'Finish the card decision first.' };
       if (state.turn.quickReturn) return { ok: false, error: 'Return your worker first.' };
       const draft = clone(state);
-      log(draft, 'card', playFromHand(draft, draft.currentPlayer, command.cardId));
+      log(draft, 'card', playFromHand(draft, draft.currentPlayer, command.cardId, command.replace));
       return { ok: true, state: draft };
     }
     case 'RECALIBRATE': {
@@ -437,20 +438,39 @@ function applyTileGains(draft: GameState, picks?: TilePicks): void {
     if (g.choice === 'artifactOrMastery') {
       // The player's pick; an empty deck falls back to the other one.
       const art = pick === 'mastery' && draft.supply.masteryDeck.length ? undefined : draft.supply.artifactDeck.shift();
-      if (art) {
-        player.assets.artifacts.push(art);
-        const fx = applyEffects(draft, draft.currentPlayer, getArtifact(art).discovery);
-        parts.push(`Artifact ${getArtifact(art).name}${fx.length ? ` (${fx.join(', ')})` : ''}`);
-      } else {
+      if (art) parts.push(gainBonusCard(draft, art));
+      else {
         const m = draft.supply.masteryDeck.shift();
-        if (m) {
-          player.assets.masteries.push({ id: m, charges: getMastery(m).capacity });
-          parts.push(`Mastery ${getMastery(m).name}`);
-        }
+        if (m) parts.push(gainBonusCard(draft, m));
       }
     }
     if (parts.length) log(draft, 'action', `Enhancement ${enh.name}: ${parts.join(', ')}`);
   }
+}
+
+/**
+ * A bonus Artifact / Mastery drawn from the top of its deck (spot bonus, Enhancement tile). RD-90: an Artifact of a
+ * type the player owns replaces it; a Mastery beyond the Chronomancer limit is not taken (there is no choice to make
+ * mid-move) and goes back under its deck. Returns the log text.
+ */
+function gainBonusCard(draft: GameState, id: string): string {
+  const pi = draft.currentPlayer;
+  const player = draft.players[pi] as PlayerState;
+  const room = roomFor(draft, pi, id);
+  const isArtifact = getCard(id).category === 'artifact';
+  const name = isArtifact ? `Artifact ${getArtifact(id).name}` : `Temporal Mastery ${getMastery(id).name}`;
+  if (!room.ok || room.replace.length > 1) {
+    (isArtifact ? draft.supply.artifactDeck : draft.supply.masteryDeck).push(id);
+    return `${name} not taken (${room.reason ?? 'card limit reached'})`;
+  }
+  const gaveUp = room.replace.length ? `, ${giveUpCard(draft, pi, room.replace[0]!)}` : '';
+  if (!isArtifact) {
+    player.assets.masteries.push({ id, charges: getMastery(id).capacity });
+    return `${name}${gaveUp}`;
+  }
+  player.assets.artifacts.push(id);
+  const fx = applyEffects(draft, pi, getArtifact(id).discovery);
+  return `${name}${fx.length ? ` (${fx.join(', ')})` : ''}${gaveUp}`;
 }
 
 /** RD-60: rewards of the spot itself — resources, a random Artifact / Mastery, removed Fractures. */
@@ -465,16 +485,12 @@ function applySpotBonus(draft: GameState, player: PlayerState, space: WorkerSpac
   for (let i = 0; i < (b.artifact ?? 0); i++) {
     const id = draft.supply.artifactDeck.shift();
     if (!id) break;
-    player.assets.artifacts.push(id);
-    const fx = applyEffects(draft, draft.currentPlayer, getArtifact(id).discovery);
-    log(draft, 'card', `Spot bonus: Artifact ${getArtifact(id).name}${fx.length ? ` (${fx.join(', ')})` : ''}`);
+    log(draft, 'card', `Spot bonus: ${gainBonusCard(draft, id)}`);
   }
   for (let i = 0; i < (b.mastery ?? 0); i++) {
     const id = draft.supply.masteryDeck.shift();
     if (!id) break;
-    const card = getMastery(id);
-    player.assets.masteries.push({ id, charges: card.capacity });
-    log(draft, 'card', `Spot bonus: Temporal Mastery ${card.name}`);
+    log(draft, 'card', `Spot bonus: ${gainBonusCard(draft, id)}`);
   }
   if (b.removeTf) {
     const n = removePersonalTf(player, b.removeTf);
