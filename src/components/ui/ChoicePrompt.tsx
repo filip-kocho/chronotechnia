@@ -145,7 +145,7 @@ function AcquireChoice({ game, space, spec, ready, onConfirm }: {
   const credits = acquireCredits(space);
   return (
     <>
-      <span className="text-[11px] text-slate-300">Material Recovery — gain Materials, or give up a card for tokens of the types it requires{credits ? ` and +${credits} Credits` : ''}:</span>
+      <span className="text-[11px] text-slate-300">Material Recovery — gain Materials, or give up a card from your hand for tokens of the types it requires{credits ? ` and +${credits} Credits` : ''}:</span>
       <GainButton space={space} spec={spec} ready={ready} onConfirm={onConfirm} />
       {offers.length > 0 && <span className="text-[11px] text-slate-400">or give up</span>}
       {offers.map((o) => {
@@ -167,7 +167,7 @@ function AcquireChoice({ game, space, spec, ready, onConfirm }: {
           </button>
         );
       })}
-      {offers.length === 0 && <span className="text-[11px] text-slate-400">(no Technology, Facility or Project to give up)</span>}
+      {offers.length === 0 && <span className="text-[11px] text-slate-400">(no Technology, Facility or Project in your hand to give up)</span>}
     </>
   );
 }

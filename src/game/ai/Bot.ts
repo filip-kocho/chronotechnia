@@ -16,6 +16,7 @@ import {
 } from "../engine/MovementEngine";
 import { scoreBreakdown } from "../engine/ScoringEngine";
 import { applyCommand } from "../engine/TurnEngine";
+import { claimableAchievements } from "../engine/ObjectiveEngine";
 import { PROFESSIONS, type Direction, type Mechanism } from "../types/board";
 import type { ActionChoice, Command, GameState, PlayerState } from "../types/game";
 import { RESOURCE_TYPES } from "../types/resources";
@@ -602,15 +603,19 @@ export function chooseTurn(
   let start = state;
   const prefix: Command[] = [];
 
-  // Invoke an Instant Mastery first if that improves the position.
+  // Invoke the best Instant Mastery first if that improves the position (RD-88: one Instant per turn).
   if (state.turn.phase === "rotate") {
+    let best: { id: string; state: GameState; value: number } | null = null;
     for (const m of state.players[pi]!.assets.masteries) {
       if (m.charges <= 0 || getMastery(m.id).type !== "instant") continue;
       const r = applyCommand(start, { type: "USE_MASTERY", cardId: m.id });
-      if (r.ok && evaluate(r.state, pi, w) > evaluate(start, pi, w) + 0.5) {
-        start = r.state;
-        prefix.push({ type: "USE_MASTERY", cardId: m.id });
-      }
+      if (!r.ok) continue;
+      const value = evaluate(r.state, pi, w);
+      if (value > evaluate(start, pi, w) + 0.5 && (!best || value > best.value)) best = { id: m.id, state: r.state, value };
+    }
+    if (best) {
+      start = best.state;
+      prefix.push({ type: "USE_MASTERY", cardId: best.id });
     }
   }
 
@@ -777,13 +782,31 @@ export function playBotTurn(
   state: GameState,
   w: BotWeights = DEFAULT_WEIGHTS,
 ): GameState {
+  return applyBotTurn(state, w).state;
+}
+
+/**
+ * Plays a bot's whole turn and returns the commands applied. RD-87: like a person, a bot scores an Achievement
+ * the moment it meets it during its turn (CLAIM_ACHIEVEMENT after any command that made one claimable).
+ */
+export function applyBotTurn(state: GameState, w: BotWeights = DEFAULT_WEIGHTS): { state: GameState; commands: Command[] } {
   let s = state;
-  for (const c of chooseTurn(s, w)) {
+  const applied: Command[] = [];
+  const apply = (c: Command) => {
     const r = applyCommand(s, c);
     if (!r.ok) throw new Error(`Bot command rejected: ${r.error}`);
     s = r.state;
+    applied.push(c);
+  };
+  const claimNow = () => {
+    if (s.status === 'finished' || s.turnNumber !== state.turnNumber) return;
+    for (const id of claimableAchievements(s, s.currentPlayer)) apply({ type: 'CLAIM_ACHIEVEMENT', achievementId: id });
+  };
+  for (const c of chooseTurn(s, w)) {
+    apply(c);
+    claimNow();
   }
-  return s;
+  return { state: s, commands: applied };
 }
 
 /** Name of the action a move would use, for debugging bot behaviour. */

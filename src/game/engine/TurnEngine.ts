@@ -21,7 +21,7 @@ import {
 import { contaminateOnPass, gainPersonalTf, removePersonalTf } from './TemporalFractureEngine';
 import { chargedWithHook, spendCharge, triggerEffects, useInstant } from './MasteryEngine';
 import { sectorEnhancement, selectedEffects, tileChoicesNeeded } from './EnhancementEngine';
-import { claimAchievements } from './ObjectiveEngine';
+import { claimAchievement, claimableAchievements, claimAchievements } from './ObjectiveEngine';
 import { checkEndgame } from './EndgameEngine';
 import { MARKET_IDS, refillAtRoundStart, replaceMarket, rotateMarkets } from './CardEngine';
 import { cloneState } from '../utils/clone';
@@ -214,6 +214,15 @@ function applyCommandUnsafe(state: GameState, command: Command): CommandResult {
       log(draft, 'action', `Exchange: ${rate.pay} ${rate.give} → 1 ${rate.get}`);
       return { ok: true, state: draft };
     }
+    case 'CLAIM_ACHIEVEMENT': {
+      // RD-87: any time on your turn, as soon as you meet it (the end-of-turn check still claims what is left).
+      if (!claimableAchievements(state, state.currentPlayer).includes(command.achievementId)) {
+        return { ok: false, error: 'You do not meet that Achievement now, or it is not on display.' };
+      }
+      const draft = clone(state);
+      log(draft, 'achievement', claimAchievement(draft, draft.currentPlayer, command.achievementId));
+      return { ok: true, state: draft };
+    }
     case 'PLAY_FROM_HAND': {
       // RD-79: any time on your turn (not in the middle of a card decision or a worker return), as often as you can.
       if (!state.config.cardHand || !state.config.freeHandPlay) return { ok: false, error: 'This game plays hand cards only at the board actions.' };
@@ -315,8 +324,11 @@ function applyCommandUnsafe(state: GameState, command: Command): CommandResult {
       if (state.turn.phase !== 'rotate' && state.turn.phase !== 'move') {
         return { ok: false, error: 'Masteries can be invoked before or after rotating, not during a card decision.' };
       }
+      // RD-88: one Instant Mastery per turn.
+      if (state.turn.masteryUsed) return { ok: false, error: 'You have already invoked an Instant Mastery this turn (one per turn).' };
       const draft = clone(state);
       for (const line of useInstant(draft, command.cardId)) log(draft, 'card', line);
+      draft.turn.masteryUsed = true;
       return { ok: true, state: draft };
     }
     default:

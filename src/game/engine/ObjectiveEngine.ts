@@ -10,23 +10,31 @@ import { allMet, metricValue } from './MetricEngine';
  * The first claimant gains config.achievementFirstBonus. Returns log lines. Mutates the draft.
  */
 export function claimAchievements(draft: GameState, playerIndex: number): string[] {
-  const player = draft.players[playerIndex] as PlayerState;
   const lines: string[] = [];
-  const taken = draft.config.achievementMode === 'openCards';
-  for (const id of [...draft.achievements.revealed]) {
-    const claims = (draft.achievements.claims[id] ??= []);
-    if (claims.includes(playerIndex)) continue;
-    const card = getAchievement(id);
-    if (!allMet(draft, playerIndex, card.requires)) continue;
-    const first = claims.length === 0;
-    const lp = card.lp + (first ? draft.config.achievementFirstBonus : 0);
-    claims.push(playerIndex);
-    player.legacyPoints += lp;
-    if (taken) draft.achievements.revealed = draft.achievements.revealed.filter((x) => x !== id);
-    const bonus = first && draft.config.achievementFirstBonus ? ' (first claimant)' : '';
-    lines.push(`Achievement ${card.name} claimed: +${lp} LP${bonus}${taken ? ' — card taken, its place refills next round' : ''}`);
-  }
+  for (const id of claimableAchievements(draft, playerIndex)) lines.push(claimAchievement(draft, playerIndex, id));
   return lines;
+}
+
+/** RD-87: the revealed Achievements this player meets right now and has not claimed yet. */
+export function claimableAchievements(state: GameState, playerIndex: number): string[] {
+  return state.achievements.revealed.filter(
+    (id) => !(state.achievements.claims[id] ?? []).includes(playerIndex) && allMet(state, playerIndex, getAchievement(id).requires),
+  );
+}
+
+/** Claim one Achievement the player meets (checked by the caller). Mutates the draft; returns the log line. */
+export function claimAchievement(draft: GameState, playerIndex: number, id: string): string {
+  const player = draft.players[playerIndex] as PlayerState;
+  const taken = draft.config.achievementMode === 'openCards';
+  const claims = (draft.achievements.claims[id] ??= []);
+  const card = getAchievement(id);
+  const first = claims.length === 0;
+  const lp = card.lp + (first ? draft.config.achievementFirstBonus : 0);
+  claims.push(playerIndex);
+  player.legacyPoints += lp;
+  if (taken) draft.achievements.revealed = draft.achievements.revealed.filter((x) => x !== id);
+  const bonus = first && draft.config.achievementFirstBonus ? ' (first claimant)' : '';
+  return `Achievement ${card.name} claimed: +${lp} LP${bonus}${taken ? ' — card taken, its place refills next round' : ''}`;
 }
 
 /** LP this player has earned from Achievements so far. */

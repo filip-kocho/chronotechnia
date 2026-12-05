@@ -428,24 +428,20 @@ export interface AcquireOffer {
 }
 
 /**
- * RD-86: cards the player could give up at Material Recovery — Technologies, Facilities and unfinished Projects
- * from the display, and Technologies, Facilities and Projects from the hand.
+ * RD-86 / RD-89: cards the player could give up at Material Recovery — Technologies, Facilities and Projects from
+ * the hand only (RD-89: cards already in the player's laboratory can no longer be given up).
  */
 export function acquireOffers(state: GameState, pi: number): AcquireOffer[] {
   const player = state.players[pi] as PlayerState;
-  const busy = new Set(state.workers.filter((w) => w.owner === pi && w.location.zone === 'lab-card').map((w) => (w.location as { cardId: string }).cardId));
   const out: AcquireOffer[] = [];
   const add = (cardId: string, from: 'display' | 'hand') => {
     const card = getCard(cardId);
     const how = ACQUIRE_TOKEN[card.category];
     if (!how) return;
     const types = [...new Set((card as { requires?: readonly string[] }).requires ?? [])].filter((t) => !tokenBlocked(player, how, t));
-    const reason = from === 'display' && busy.has(cardId) ? 'A worker is on this card' : types.length === 0 ? 'You own or hold every type it requires' : null;
+    const reason = types.length === 0 ? 'You own or hold every type it requires' : null;
     out.push({ cardId, from, how, types, legal: reason === null, reason });
   };
-  for (const id of new Set(player.assets.technologies)) add(id, 'display');
-  for (const id of new Set(player.assets.facilities.map((f) => f.id))) add(id, 'display');
-  for (const id of new Set(player.assets.projects.filter((p) => p.stage < 4).map((p) => p.id))) add(id, 'display');
   for (const id of new Set((player.assets.hand ?? []).map((h) => h.id))) add(id, 'hand');
   return out;
 }

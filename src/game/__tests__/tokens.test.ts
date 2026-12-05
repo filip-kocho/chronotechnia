@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ARTIFACTS, FACILITIES, PROJECTS, TECHNOLOGIES } from '../data/cards';
 import { getSpace } from '../data/board';
 import { startCardAction } from '../engine/DecisionEngine';
-import { decisionOptions, playableFromHand, tokenPrice } from '../engine/DecisionEngine';
+import { acquireOffers, decisionOptions, playableFromHand, tokenPrice } from '../engine/DecisionEngine';
 import { applyTimelineAction, choiceKindFor, spotTokenDiscount, validateActionChoice } from '../engine/ActionEngine';
 import { missingRequirements } from '../engine/ScientificDependencyEngine';
 import { applyAll, applyCommand } from '../engine/TurnEngine';
@@ -176,10 +176,10 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     const s = tokenGame();
     const tech = TECHNOLOGIES.find((x) => x.requires.length === 2)!;
     const fac = FACILITIES.find((x) => x.requires.length === 2)!;
-    P(s, 0).assets.technologies = [tech.id];
+    P(s, 0).assets.hand = [{ id: tech.id, discount: 0 }];
     P(s, 0).assets.examinations = [tech.requires[0]!];
-    const d = use(s, 'P3.1', { kind: 'acquire', cardId: tech.id, from: 'display' });
-    expect(P(d, 0).assets.technologies).toEqual([]);
+    const d = use(s, 'P3.1', { kind: 'acquire', cardId: tech.id, from: 'hand' });
+    expect(P(d, 0).assets.hand).toEqual([]);
     expect(P(d, 0).assets.examinations).toEqual([tech.requires[0], tech.requires[1]]);
     expect(d.supply.technologyDeck.at(-1)).toBe(tech.id);
     P(s, 0).assets.hand = [{ id: fac.id, discount: 0 }];
@@ -189,17 +189,22 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     expect(P(use(s, 'P3.1', { kind: 'acquire', cardId: fac.id, from: 'hand' }), 0).assets.licenses).toEqual([fac.requires[1]]);
   });
 
-  it('RD-86 Acquisition: not Artifacts, not a card with a worker on it, not a card that would give no token', () => {
+  it('RD-89 Acquisition: only hand cards — not Artifacts, not cards in the laboratory, not a card that would give no token', () => {
     const s = tokenGame();
     const fac = FACILITIES[0]!;
+    const tech = TECHNOLOGIES[0]!;
     P(s, 0).assets.artifacts = [ARTIFACTS[0]!.id];
     expect(() => use(s, 'P3.1', { kind: 'acquire', cardId: ARTIFACTS[0]!.id, from: 'display' })).toThrow();
+    // RD-89: Technologies / Facilities / Projects already in the laboratory are not offered.
     P(s, 0).assets.facilities = [{ id: fac.id, level: 1 }];
-    s.workers.find((w) => w.owner === 0)!.location = { zone: 'lab-card', cardId: fac.id };
-    expect(() => use(s, 'P3.1', { kind: 'acquire', cardId: fac.id, from: 'display' })).toThrow(/worker/);
-    s.workers.find((w) => w.owner === 0)!.location = { zone: 'lab-start' };
+    P(s, 0).assets.technologies = [tech.id];
+    expect(acquireOffers(s, 0)).toEqual([]);
+    expect(() => use(s, 'P3.1', { kind: 'acquire', cardId: fac.id, from: 'display' })).toThrow(/cannot be given up/);
+    expect(() => use(s, 'P3.1', { kind: 'acquire', cardId: tech.id, from: 'display' })).toThrow(/cannot be given up/);
+    P(s, 0).assets.facilities = [];
+    P(s, 0).assets.hand = [{ id: fac.id, discount: 0 }];
     P(s, 0).assets.licenses = [...fac.requires];
-    expect(() => use(s, 'P3.1', { kind: 'acquire', cardId: fac.id, from: 'display' })).toThrow(/every type/);
+    expect(() => use(s, 'P3.1', { kind: 'acquire', cardId: fac.id, from: 'hand' })).toThrow(/every type/);
   });
 
   it('RD-86: a token cannot be bought for a type the player already owns as a card', () => {

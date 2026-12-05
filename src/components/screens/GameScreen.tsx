@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { claimableAchievements } from '../../game/engine/ObjectiveEngine';
 import { BookOpen, Bot, Bug, Download, Eye, EyeOff, History, Home, Library, Upload } from 'lucide-react';
 import { AudioToggles } from '../ui/AudioToggles';
 import { Blueprint, OrnateCorners, Skyline } from '../ui/Ornate';
@@ -48,6 +49,11 @@ export function GameScreen({ game }: { game: GameState }) {
     botThinking,
   } = useGameStore();
   const botTurn = isBotTurn(game);
+  // RD-87: Achievements the active (human) player can score right now.
+  const claimable = useMemo(
+    () => new Set(game.status !== 'finished' && !botTurn ? claimableAchievements(game, game.currentPlayer) : []),
+    [game, botTurn],
+  );
   const over = game.status === 'finished';
 
   // Keyboard: Escape clears the wheel preview, the selected worker and any open action prompt.
@@ -203,7 +209,7 @@ export function GameScreen({ game }: { game: GameState }) {
             </div>
             <Skyline className="board-skyline relative z-[1] block h-[110px] w-[calc(100%+4.8%)]" seed={11} />
           </div>
-          <AchievementsPanel game={game} />
+          <AchievementsPanel game={game} claimable={claimable} />
           <MarketPanel game={game} />
           <ActionLog game={game} />
           {debug && <DebugPanel game={display} />}

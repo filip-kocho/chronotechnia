@@ -101,6 +101,8 @@ export interface TurnState {
   quickReturn?: string;
   /** RD-78: the direction each wheel has turned this turn — a wheel turns one way only per turn. */
   rotated?: Partial<Record<Mechanism, Direction>>;
+  /** RD-88: an Instant Mastery has been invoked this turn (only one per turn). */
+  masteryUsed?: boolean;
 }
 
 export interface LogEntry {
@@ -221,7 +223,9 @@ export type Command =
   /** RD-76: free exchange — 2 Materials / 2 Knowledge → 1 Credit, 1 Credit → 1 Materials / 1 Knowledge. */
   | { type: 'EXCHANGE'; give: 'materials' | 'knowledge' | 'credits'; get: 'materials' | 'knowledge' | 'credits' }
   /** RD-79: play a hand card into your field at any time on your turn (full cost / Project requirements). */
-  | { type: 'PLAY_FROM_HAND'; cardId: string };
+  | { type: 'PLAY_FROM_HAND'; cardId: string }
+  /** RD-87: score a revealed Achievement the player meets right now (any time on their turn). */
+  | { type: 'CLAIM_ACHIEVEMENT'; achievementId: string };
 
 export type CommandResult =
   | { ok: true; state: GameState }

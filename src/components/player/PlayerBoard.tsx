@@ -363,37 +363,34 @@ export function PlayerBoard({
               {game.config.recalibrate && recalOptions.length > 0 ? (
                 // RD-63: one button — Recalibrate while possible…
                 <button
-                  className={`tile-btn ${recalOpen ? "tile-btn-on" : ""}`}
+                  className={`tile-btn tile-btn-icon ${recalOpen ? "tile-btn-on" : ""}`}
                   onClick={() => setRecalOpen((o) => !o)}
                   title="Recalibrate instead of turning a wheel: bring a worker of the selected Gate column or profession home (+1 TF on that wheel sector)"
                   aria-label="Recalibrate"
                   aria-pressed={recalOpen}
                 >
-                  <RefreshCcwDot size={20} />
-                  <span>Recalibrate</span>
+                  <RefreshCcwDot size={22} />
                 </button>
               ) : (
                 // …and Pass only when no Recalibrate is possible.
                 <button
-                  className="tile-btn"
+                  className="tile-btn tile-btn-icon"
                   disabled={!passEnabled}
                   onClick={commitPass}
                   title={passTitle}
                   aria-label="Pass"
                 >
-                  <Ban size={20} />
-                  <span>Pass</span>
+                  <Ban size={22} />
                 </button>
               )}
               <button
-                className="tile-btn"
+                className="tile-btn tile-btn-icon"
                 disabled={!resetEnabled}
                 onClick={() => (hasPreview ? clearPreview() : undo())}
                 title={hasPreview ? "Reset the wheels to the start of your turn" : "Undo"}
                 aria-label={hasPreview ? "Reset preview" : "Undo"}
               >
-                <Undo2 size={20} />
-                <span>{hasPreview ? "Reset" : "Undo"}</span>
+                <Undo2 size={22} />
               </button>
               {check?.plan && (
                 <span

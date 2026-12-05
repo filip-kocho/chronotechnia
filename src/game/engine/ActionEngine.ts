@@ -338,7 +338,7 @@ export function previewAction(state: GameState, space: WorkerSpaceDef, specializ
       ? ''
       : seg.id === 'P4'
         ? ` — or an Examination for ${formatPile(tokenPrice(state, 'examine', spotTokenDiscount(space)))} +1 TF`
-        : acquireOffers(state, state.currentPlayer).some((o) => o.legal) ? ` — or Acquisition (a card for tokens of its types${acquireCredits(space) ? `, +${acquireCredits(space)} Credits` : ''})` : '';
+        : acquireOffers(state, state.currentPlayer).some((o) => o.legal) ? ` — or Acquisition (a hand card for tokens of its types${acquireCredits(space) ? `, +${acquireCredits(space)} Credits` : ''})` : '';
     return `${n === 0 ? forfeit : `+${n} ${def.resource}`}${basin !== null ? ' (+1 into the basin)' : ''}${alt}`;
   }
   if (def.kind === 'choice') return '2M / 2K / 1M+1K';

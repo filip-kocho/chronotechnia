@@ -274,9 +274,13 @@ export function AssetsPanel({
             card.type === 'instant' && canInvoke ? (
               <button
                 className="btn-sm btn-sm-on flex-1 justify-center disabled:opacity-30"
-                disabled={m.charges <= 0}
+                disabled={m.charges <= 0 || !!game.turn.masteryUsed}
                 onClick={() => dispatch({ type: 'USE_MASTERY', cardId: m.id })}
-                title={`Invoke ${card.name} (spends a charge)`}
+                title={
+                  game.turn.masteryUsed
+                    ? 'You have already invoked an Instant Mastery this turn (one per turn)'
+                    : `Invoke ${card.name} (spends a charge)`
+                }
                 aria-label={`Invoke ${card.name}`}
               >
                 <Play size={13} />

@@ -1,3 +1,4 @@
+import { Trophy as TrophyIcon } from 'lucide-react';
 import { getAchievement } from '../../game/data/cards';
 import { useGameStore } from '../../game/state/gameStore';
 import type { GameState } from '../../game/types/game';
@@ -8,9 +9,11 @@ import { conditionsText } from './cardText';
 /**
  * Public Scientific Achievements with claim markers in player colours. RD-56 open cards: a claimed card
  * leaves the display; its empty place is shown until the round-start refill.
+ * RD-87: on the active player's turn, the Achievements they meet right now glow and carry a Score button.
  */
-export function AchievementsPanel({ game }: { game: GameState }) {
+export function AchievementsPanel({ game, claimable }: { game: GameState; claimable?: Set<string> }) {
   const setInspect = useGameStore((s) => s.setInspect);
+  const dispatch = useGameStore((s) => s.dispatch);
   const Trophy = CATEGORY_ICON.achievement;
   const open = game.config.achievementMode === 'openCards';
   const empty = open ? Math.max(0, game.config.achievementDisplaySize - game.achievements.revealed.length) : 0;
@@ -30,10 +33,11 @@ export function AchievementsPanel({ game }: { game: GameState }) {
           const card = getAchievement(id);
           const Icon = TYPE_ICON[card.type]!;
           const claims = game.achievements.claims[id] ?? [];
+          const ready = claimable?.has(id) ?? false;
           return (
-            <li key={id}>
+            <li key={id} className="relative">
               <button
-                className="card-frame flex h-full w-full flex-col gap-1 rounded-lg p-2 text-left"
+                className={`card-frame flex h-full w-full flex-col gap-1 rounded-lg p-2 text-left ${ready ? 'achievement-ready pb-10' : ''}`}
                 style={{ ['--cat' as string]: CATEGORY_COLOR.achievement }}
                 onClick={() => setInspect(id)}
                 title={`${card.type} · ${card.flavor}`}
@@ -56,6 +60,16 @@ export function AchievementsPanel({ game }: { game: GameState }) {
                   ))}
                 </span>
               </button>
+              {ready && (
+                <button
+                  className="achievement-score absolute inset-x-2 bottom-2 flex items-center justify-center gap-1.5"
+                  onClick={() => dispatch({ type: 'CLAIM_ACHIEVEMENT', achievementId: id })}
+                  title={`You meet ${card.name}: score it now`}
+                  aria-label={`Score ${card.name} for ${card.lp} Legacy Points`}
+                >
+                  <TrophyIcon size={13} /> Score +<Lp value={card.lp} size={12} />
+                </button>
+              )}
             </li>
           );
         })}

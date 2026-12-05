@@ -5,7 +5,7 @@ import { getLegalMoves, type MoveOption } from '../engine/MovementEngine';
 import type { Direction, Mechanism } from '../types/board';
 import type { ActionChoice, Command, GameState, TilePicks } from '../types/game';
 import { deserializeGame, serializeGame } from '../utils/serialization';
-import { chooseTurn } from '../ai/Bot';
+import { applyBotTurn } from '../ai/Bot';
 import { playDenied, playTicks, playTurnSounds, playYourTurn } from '../../components/ui/sound';
 
 /** Pause before a bot moves, so its turn can be followed on the board. */
@@ -210,13 +210,8 @@ export const useGameStore = create<Store>((set, get) => {
         if (!before || before !== game || get().screen !== 'game') return set({ botThinking: false });
         try {
           // The bot's turn, command by command, so its hands are heard on the table too.
-          const cmds = chooseTurn(before);
-          let after = before;
-          for (const c of cmds) {
-            const r = applyCommand(after, c);
-            if (!r.ok) throw new Error(r.error);
-            after = r.state;
-          }
+          // RD-87: bots also score Achievements the moment they meet them.
+          const { state: after, commands: cmds } = applyBotTurn(before);
           const len = playTurnSounds(before, after, cmds);
           // Back to a person after the bots: a small chime.
           if (!isBotTurn(after) && after.status !== 'finished') playYourTurn(len + 0.4);
