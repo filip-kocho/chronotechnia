@@ -134,6 +134,7 @@ needs designer approval).
 * **2026-12-05** — RD-94: at most 5 Agendas and 5 scored Achievements per player; scored Achievements shown under the Agendas.
 * **2026-12-05** — RD-95: every move collects the selected Gate and Profession sectors, turned or not.
 * **2026-12-05** — RD-96: the player always chooses (or refuses) any card or worker they would lose; no automatic swaps or discards.
+* **2026-12-05** — Card text review (all 210 cards): type counts follow RD-90 (5 Artifact / Facility / Project types: "every type (all 5)", "Projects of at least 3 different types"); ⊙ printed on Origin tiles; Patent Office pays up to 5 (not 6, RD-90 caps Technologies at 5); "first paid notch each turn" now waives only one notch per wheel per turn (a second turn of the same wheel paid in full).
 * **2026-12-02** — RD-77: double sectors (Temporal Project) are open from both of their Gate columns.
 * **2026-12-02** — RD-76: optional paid rotations of any wheels; free exchanges; Gate natural = Materials, Future natural = Energy.
 * **2026-12-02** — RD-75: deploy from the last occupied return-track spot.

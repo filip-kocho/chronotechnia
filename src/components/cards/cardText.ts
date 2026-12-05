@@ -12,6 +12,7 @@ import type {
   PileSpec,
 } from '../../game/types/cards';
 import { PILE_KEYS } from '../../game/types/resources';
+import { ARTIFACT_TYPES, FACILITY_TYPES, PROJECT_TYPES, TECHNOLOGY_TYPES } from '../../game/types/cards';
 
 /** The full action name printed on the board (cards never show sector IDs like M1 or P2). */
 export function actionTitle(action: ActionId): string {
@@ -186,8 +187,9 @@ function goalText(c: Condition): string {
     }
     case 'distinctTypes': {
       const [one, many] = NAME[m.category]!;
-      const all = { artifact: 6, technology: 5, facility: 4 }[m.category];
-      if (!atMost && n >= all) return `Own a ${one} of every type (all ${all})`;
+      // RD-90: five types of each (Artifacts lost Maps; Facilities gained Institutional).
+      const all = { artifact: ARTIFACT_TYPES.length, technology: TECHNOLOGY_TYPES.length, facility: FACILITY_TYPES.length }[m.category];
+      if (!atMost && n >= all) return `Own ${/^[AEIOU]/.test(one) ? "an" : "a"} ${one} of every type (all ${all})`;
       return `Own ${many} of ${atMost ? 'no more than' : 'at least'} ${n} different ${plural(n, 'type', 'types')}`;
     }
     case 'ofType': {
@@ -203,7 +205,8 @@ function goalText(c: Condition): string {
     case 'completedOfDiscipline':
       return `Complete ${count(`${typeName(m.discipline)} Project`, `${typeName(m.discipline)} Projects`)}`;
     case 'completedDisciplines':
-      return n >= 3 ? 'Complete a Project of each of the 3 types' : `Complete Projects of at least ${n} different types`;
+      // RD-90: five Project types (Biological and Structural were added).
+      return n >= PROJECT_TYPES.length ? `Complete a Project of each type (all ${PROJECT_TYPES.length})` : `Complete Projects of at least ${n} different types`;
     case 'workers':
       return atMost ? `Keep your team to ${n} workers or fewer` : `Have at least ${n} workers`;
     case 'maxOfProfession':
@@ -298,6 +301,6 @@ export function enhancementText(e: EnhancementEffect): string {
 }
 
 const SYMBOL: Record<string, string> = {
-  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ',
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', origin: '⊙', // RD-91: ⊙ tiles
   explorer: 'Explorer', engineer: 'Engineer', scientist: 'Scientist', architect: 'Architect', chronomancer: 'Chronomancer',
 };

@@ -242,7 +242,7 @@ const FACILITY_SPECS: Record<FacilityType, FacilitySpec[]> = {
     ['Guild Hall', 'Where crafts become professions.', free([gain({ credits: 3 })]), free([gain({ credits: 5 })]), { kind: 'returnBonus', profession: 'architect', pile: { credits: 1 } }],
     ['Drafting Bureau', 'Every bridge begins as a line.', free([gain({ knowledge: 1, credits: 2 })]), free([gain({ knowledge: 2, credits: 3 })]), { kind: 'discount', category: 'facility', amount: 1 }],
     ['Academy', 'The next generation, trained early.', free([gain({ credits: 2, knowledge: 1 })]), free([gain({ credits: 3, knowledge: 2 })]), { kind: 'actionBonus', action: 'M5', pile: { credits: 1 } }],
-    ['Patent Office', 'Every idea, owned.', free([gain({ credits: 4 })]), free([{ op: 'gainPer', pile: { credits: 1 }, per: 'technology', max: 6 }]), { kind: 'discount', category: 'technology', amount: 1 }],
+    ['Patent Office', 'Every idea, owned.', free([gain({ credits: 4 })]), free([{ op: 'gainPer', pile: { credits: 1 }, per: 'technology', max: 5 }]), { kind: 'discount', category: 'technology', amount: 1 }], // RD-90: at most 5 Technologies
     ['Causal Engineering Corps', 'They repair the past as they build the future.', free([{ op: 'cleanseWheels', amount: 3 }]), free([{ op: 'cleanseWheels', amount: 3 }, { op: 'removeTf', amount: 2 }]), { kind: 'freeNotch', mechanism: 'future' }],
   ],
   // RD-90: Institutional returns — Credits, Legacy and repair of the timeline.

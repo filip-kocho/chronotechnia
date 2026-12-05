@@ -134,7 +134,9 @@ export function evaluate(
   for (const pr of p.assets.projects) {
     if (pr.stage >= 4) continue;
     const card = getProject(pr.id);
-    v += ((pr.stage - 0.5) * w.projectStage + 1) * (card.lp / 10);
+    // Worth a growing share of its LP (25% / 50% / 75% at stages 1–3 with the default weight), always below the LP
+    // that completing it scores — otherwise a bot would never finish a Project (simulation 2026-12-05).
+    v += Math.min(0.85, (pr.stage / 4) * (w.projectStage / 4)) * card.lp + 0.5;
   }
   // RD-81: Licenses / Contracts are worth more when they cover a type a reachable card still lacks.
   const facTypes = ownedTypes(p, "facility");

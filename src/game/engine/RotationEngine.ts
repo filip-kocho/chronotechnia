@@ -130,7 +130,8 @@ export function planRotation(
   const deposits: DepositInstruction[] = [];
   // Waivers, in order: an Enhancement with 'freeLeave' on the sector being left; then card 'freeNotch'
   // passives (unlimited); then charged 'freeNotch' Masteries (each waives one notch, spending a charge).
-  let waivers = freeNotches(state, state.currentPlayer, mechanism);
+  // "First paid notch each turn": a wheel already turned this turn gets no more passive waivers.
+  let waivers = state.turn.rotated?.[mechanism] ? 0 : freeNotches(state, state.currentPlayer, mechanism);
   const masteryWaivers = chargedWithHook(player, 'freeNotch', (h) => h.mechanism === mechanism).map((x) => x.owned.id);
   const masteryUses: string[] = [];
   for (let j = 1; j <= notches; j++) {
