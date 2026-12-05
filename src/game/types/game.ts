@@ -72,12 +72,13 @@ export interface RotationRecord {
   cost: Pile;
 }
 
-export type DecisionKind = 'keepArtifact' | 'researchTechnology' | 'buildFacility' | 'keepProject' | 'keepMastery' | 'keepAgenda';
+export type DecisionKind = 'keepArtifact' | 'researchTechnology' | 'buildFacility' | 'keepProject' | 'keepMastery' | 'keepAgenda' | 'keepBonus';
 
 /** A card choice that pauses the turn after a worker arrives on a card action (Phase 3). */
 export interface PendingDecision {
   kind: DecisionKind;
-  source: ActionId;
+  /** Absent for an RD-96 bonus-card choice. */
+  source?: ActionId;
   /** Card ids offered. */
   options: string[];
   /** True when the options were drawn face-down from a deck (unchosen cards go to the deck bottom). */
@@ -103,6 +104,13 @@ export interface TurnState {
   rotated?: Partial<Record<Mechanism, Direction>>;
   /** RD-88: an Instant Mastery has been invoked this turn (only one per turn). */
   masteryUsed?: boolean;
+  /** RD-95: the selected sectors of both wheels have been collected this turn. */
+  collected?: boolean;
+  /**
+   * RD-96: bonus Artifacts / Masteries (spot or tile rewards) that need the player to give up a card. Each becomes a
+   * 'keepBonus' decision (give a card up, or leave the bonus card) once no other decision is open.
+   */
+  bonusQueue?: string[];
 }
 
 export interface LogEntry {
@@ -201,7 +209,7 @@ export type CardMode = 'operate' | 'upgrade' | 'install';
 export type MoveTarget =
   | { zone: 'board'; spaceId: string }
   | { zone: 'lab-return' }
-  | { zone: 'lab-card'; cardId: string; mode: CardMode; sector?: number };
+  | { zone: 'lab-card'; cardId: string; mode: CardMode; sector?: number; discard?: string };
 
 export type Command =
   | { type: 'ROTATE'; mechanism: Mechanism; direction: Direction; notches: number }

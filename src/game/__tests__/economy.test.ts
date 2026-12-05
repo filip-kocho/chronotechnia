@@ -6,6 +6,7 @@ import { computeMoves, getLegalMoves, occupiedSpaces, recalibrateOptions } from 
 import { RESOURCE_TYPES } from '../types/resources';
 import { applyAll, applyCommand } from '../engine/TurnEngine';
 import { finalScore } from '../engine/ScoringEngine';
+import { selectedGateSector, selectedProfessionSector } from '../engine/RotationEngine';
 import { decisionOptions } from '../engine/DecisionEngine';
 import { deserializeGame, serializeGame } from '../utils/serialization';
 import type { Command, GameState } from '../types/game';
@@ -90,11 +91,13 @@ describe('Temporal Fractures', () => {
     // T5 P0 CCW1 (1K) → back on sector 4 (β): deploy explorer and collect the machine Fracture.
     let s = applyAll(setupGame(), [gate('cw', 1), pass, gate('cw', 1), pass, gate('cw', 1), pass, gate('cw', 1), pass, gate('ccw', 1)]);
     expect(P(s, 0).gateWheel.sectors[4]!.settled.tf).toBe(1);
+    const profTf = P(s, 0).professionWheel.sectors[selectedProfessionSector(s)]!.settled.tf;
     const m = getLegalMoves(s).find((x) => x.spaceTf === 0)!;
     s = applyAll(s, [{ type: 'MOVE_WORKER', workerId: m.workerId, to: m.to }]);
-    // Collection follows the move.
-    expect(P(s, 0).inventory.tf).toBe(1);
+    // Collection follows the move — RD-95: both selected sectors (Gate and Profession).
+    expect(P(s, 0).inventory.tf).toBe(1 + profTf);
     expect(P(s, 0).gateWheel.sectors[4]!.settled.tf).toBe(0);
+    expect(P(s, 0).professionWheel.sectors[selectedProfessionSector(s)]!.settled.tf).toBe(0);
   });
 
   it('crowded neutral spots add personal TF: P3.4 +1, P3.5 +2, P3.3 none (RD-52)', () => {
@@ -172,11 +175,12 @@ describe('full multi-player sequences', () => {
         const back = getLegalMoves(next.state)[0]!;
         next = applyCommand(next.state, { type: 'MOVE_WORKER', workerId: back.workerId, to: back.to });
       }
-      if (next.ok && next.state.turn.phase === 'decide') {
+      // RD-96: one decision may be followed by another (a bonus card waiting for a give-up choice).
+      while (next.ok && next.state.turn.phase === 'decide') {
         const o = decisionOptions(next.state).find((x) => x.legal);
         const done = applyCommand(next.state, o ? { type: 'DECIDE', cardId: o.cardId, how: o.how, replace: o.replace?.[0] } : { type: 'DECIDE', cardId: null });
         if (!done.ok) throw new Error(done.error);
-        return done.state;
+        next = done;
       }
       if (next.ok) return next.state;
     }
@@ -226,4 +230,32 @@ describe('full multi-player sequences', () => {
         || s.log.some((e) => /→ M\d\.\d/.test(e.text))).toBe(true);
     });
   }
+});
+
+/** RD-95 (designer ruling 2026-12-05): a move collects both selected sectors, turned or not. */
+describe('RD-95 collecting both selected wheel sectors', () => {
+  it('a move collects the selected Profession sector too, though only the Gate wheel turned', () => {
+    const s0 = applyAll(setupGame(), [gate('cw', 1)]);
+    const p = P(s0, 0);
+    const gs = selectedGateSector(p);
+    const prof = selectedProfessionSector(s0);
+    p.gateWheel.sectors[gs]!.settled.materials = 2;
+    p.professionWheel.sectors[prof]!.settled.knowledge = 3;
+    const m = getLegalMoves(s0).find((x) => x.spaceTf === 0)!;
+    let r = applyCommand(s0, { type: 'MOVE_WORKER', workerId: m.workerId, to: m.to });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    if (r.state.turn.pending) {
+      // The move paused for a card decision: collection follows it.
+      const o = decisionOptions(r.state).find((x) => x.legal)!;
+      r = applyCommand(r.state, { type: 'DECIDE', cardId: o.cardId, how: o.how, replace: o.replace?.[0] });
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+    }
+    const log = r.state.log.map((l) => l.text).join(' | ');
+    expect(log).toMatch(/from selected Gate sector/);
+    expect(log).toMatch(/from selected Profession sector/);
+    expect(P(r.state, 0).gateWheel.sectors[gs]!.settled.materials).toBe(0);
+    expect(P(r.state, 0).professionWheel.sectors[prof]!.settled.knowledge).toBe(0);
+  });
 });

@@ -7,6 +7,7 @@ import { applyEffects, payCost, RuleError, toPile } from './EffectEngine';
 import { triggerEffects } from './MasteryEngine';
 import { formatPile } from './ResourceEngine';
 import { tileFits } from './EnhancementEngine';
+import { discardHandCard, giveUpCard, workerDiscardOptions } from './CardLimits';
 import { nextStageName, stageCost } from './ScientificDependencyEngine';
 
 /**
@@ -25,6 +26,8 @@ export interface CardSpotOption {
   label: string;
   /** Enhancement install only: target sector on the matching wheel. */
   sector?: number;
+  /** RD-96: the hand card / Artifact (DC) or worker id (DW) the player chose to discard for the tile. */
+  discard?: string;
 }
 
 /** RD-61: each player's Explorer worker spot between their wheels (used to install a Wheel Enhancement). */
@@ -87,14 +90,16 @@ export function cardSpotsFor(state: GameState, worker: Worker): CardSpotOption[]
       const atLimit = !!state.config.cardLimits && installed >= explorers;
       for (const id of state.supply.enhancementMarket) {
         const card = getEnhancement(id);
-        if (!discardPossible(state, worker, card.discard)) continue;
+        const discards = discardChoices(state, worker, card.discard);
+        if (!discards.length) continue;
         const size = card.type === 'gate' ? 6 : 5;
         // RD-62: resources are paid; `tf` in the cost is taken as personal Fractures.
         const cost = { ...toPile(card.cost), tf: 0 };
         for (let sector = 0; sector < size; sector++) {
           if (!tileFits(player, card, sector)) continue; // a tile replaces a sector showing one of its symbols
           if (atLimit && !(card.type === 'gate' ? player.gateWheel : player.professionWheel).enhancements[sector]) continue;
-          out.push({ cardId: id, mode: 'install', cost, sector, label: `install ${card.name} on ${card.type} sector ${sector}` });
+          for (const d of discards)
+            out.push({ cardId: id, mode: 'install', cost, sector, label: `install ${card.name} on ${card.type} sector ${sector}`, ...(d ? { discard: d } : {}) });
         }
       }
       break;
@@ -103,11 +108,14 @@ export function cardSpotsFor(state: GameState, worker: Worker): CardSpotOption[]
 }
 
 /** Resolve a card-spot operation for the worker's owner (mutates the draft). Returns log lines. */
-export function performCardOperation(draft: GameState, worker: Worker, cardId: string, mode: CardMode, sector?: number): string[] {
+export function performCardOperation(draft: GameState, worker: Worker, cardId: string, mode: CardMode, sector?: number, discard?: string): string[] {
   const pi = worker.owner;
   const player = draft.players[pi] as PlayerState;
-  const spot = cardSpotsFor(draft, worker).find((o) => o.cardId === cardId && o.mode === mode && o.sector === sector);
-  if (!spot) throw new RuleError('That card spot is not available to this worker.');
+  const spots = cardSpotsFor(draft, worker).filter((o) => o.cardId === cardId && o.mode === mode && o.sector === sector);
+  if (!spots.length) throw new RuleError('That card spot is not available to this worker.');
+  // RD-96: a tile that costs a card or a worker — the player names which.
+  const spot = spots.find((o) => o.discard === discard);
+  if (!spot) throw new RuleError('Choose which card or worker to discard for this tile.');
   payCost(player, spot.cost, spot.label);
   // The Explorer sits on its wheel spot; every other worker sits on the card it used.
   worker.location = { zone: 'lab-card', cardId: worker.profession === 'explorer' ? explorerSpotId(pi) : cardId };
@@ -137,7 +145,7 @@ export function performCardOperation(draft: GameState, worker: Worker, cardId: s
     }
     case 'explorer': {
       const card = getEnhancement(cardId);
-      const extra = installExtras(draft, worker, card);
+      const extra = installExtras(draft, worker, card, spot.discard);
       const wheel = card.type === 'gate' ? player.gateWheel : player.professionWheel;
       const replaced = wheel.enhancements[sector!];
       wheel.enhancements[sector!] = cardId;
@@ -167,16 +175,19 @@ export function performCardOperation(draft: GameState, worker: Worker, cardId: s
 }
 
 // ── RD-62: Enhancement install extras ───────────────────────────────────────
-/** DC: the player discards a hand card, else an owned Artifact. DW: one of their other workers in the Lab. */
-function discardPossible(state: GameState, explorer: Worker, discard?: 'card' | 'worker'): boolean {
+/**
+ * RD-96: what the player may discard for a tile — DC: any hand card or owned Artifact; DW: one of their other Lab
+ * workers (one per profession). [undefined] when the tile costs no discard; [] when it cannot be paid.
+ */
+function discardChoices(state: GameState, explorer: Worker, discard?: 'card' | 'worker'): (string | undefined)[] {
   const player = state.players[explorer.owner] as PlayerState;
-  if (discard === 'card') return (player.assets.hand?.length ?? 0) + player.assets.artifacts.length > 0;
-  if (discard === 'worker') return state.workers.some((w) => w.owner === explorer.owner && w.id !== explorer.id && (w.location.zone === 'lab-start' || w.location.zone === 'lab-return'));
-  return true;
+  if (discard === 'card') return [...(player.assets.hand ?? []).map((h) => h.id), ...player.assets.artifacts];
+  if (discard === 'worker') return workerDiscardOptions(state, explorer.owner, explorer.id);
+  return [undefined];
 }
 
 /** Take the Fractures and make the discard the tile costs. Returns a log suffix. */
-function installExtras(draft: GameState, explorer: Worker, card: EnhancementCard): string {
+function installExtras(draft: GameState, explorer: Worker, card: EnhancementCard, choice?: string): string {
   const player = draft.players[explorer.owner] as PlayerState;
   const parts: string[] = [];
   const tf = card.cost.tf ?? 0;
@@ -185,17 +196,12 @@ function installExtras(draft: GameState, explorer: Worker, card: EnhancementCard
     parts.push(`took ${tf} TF`);
   }
   if (card.discard === 'card') {
-    const hand = player.assets.hand ?? [];
-    if (hand.length) {
-      const h = hand.shift()!;
-      parts.push(`discarded ${getCard(h.id).name} from hand`);
-    } else {
-      const a = player.assets.artifacts.shift()!;
-      parts.push(`discarded Artifact ${getCard(a).name}`);
-    }
+    // RD-96: the card the player chose — a hand card or an owned Artifact (to the bottom of its deck).
+    if ((player.assets.hand ?? []).some((h) => h.id === choice)) parts.push(discardHandCard(draft, explorer.owner, choice!));
+    else parts.push(`discarded Artifact ${getCard(choice!).name} (${giveUpCard(draft, explorer.owner, choice!)})`);
   }
   if (card.discard === 'worker') {
-    const idx = draft.workers.findIndex((w) => w.owner === explorer.owner && w.id !== explorer.id && (w.location.zone === 'lab-start' || w.location.zone === 'lab-return'));
+    const idx = draft.workers.findIndex((w) => w.id === choice);
     const [gone] = draft.workers.splice(idx, 1);
     parts.push(`discarded a worker (${gone!.profession})`);
   }

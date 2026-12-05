@@ -518,7 +518,7 @@ function distinctMoves(moves: MoveOption[]): MoveOption[] {
     const key =
       m.to.zone === "board"
         ? `${m.workerId}|${getSpace(m.to.spaceId).segmentId}|${m.specialization}|${m.spaceTf}|${getSpace(m.to.spaceId).discipline ?? ""}`
-        : `${m.workerId}|${m.to.zone}|${m.to.zone === "lab-card" ? `${m.to.cardId}|${m.to.mode}|${m.to.sector ?? ""}` : ""}`;
+        : `${m.workerId}|${m.to.zone}|${m.to.zone === "lab-card" ? `${m.to.cardId}|${m.to.mode}|${m.to.sector ?? ""}|${m.to.discard ?? ""}` : ""}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -570,12 +570,14 @@ export function decideGreedy(
   state: GameState,
   pi: number,
   w: BotWeights,
+  depth = 0,
 ): Candidate | null {
   // RD-58: each option is a card plus how it is taken (build, reserve, from hand, start).
   const options: { cardId: string | null; how?: DecisionOption["how"]; pre?: Command[]; replace?: string }[] = [];
   for (const o of decisionOptions(state)) {
     // RD-90: at a card limit, try giving up each card that could make room.
-    if (o.legal && (o.replace?.length ?? 0) > 1) for (const r of o.replace!) options.push({ cardId: o.cardId, how: o.how, replace: r });
+    // RD-96: giving up a card is always the player's choice — even a forced same-type swap names the card.
+    if (o.legal && (o.replace?.length ?? 0) > 0) for (const r of o.replace!) options.push({ cardId: o.cardId, how: o.how, replace: r });
     else if (o.legal) options.push({ cardId: o.cardId, how: o.how });
     // Designer request 2026-12-04: exchange resources when that pays for the card or token.
     else if (o.reason?.startsWith("Cannot afford")) {
@@ -583,16 +585,25 @@ export function decideGreedy(
       if (pre?.length) options.push({ cardId: o.cardId, how: o.how, pre });
     }
   }
-  if (state.turn.pending?.optional || options.length === 0)
-    options.push({ cardId: null });
+  // Taking nothing (illegal ones are skipped below): RD-96 allows it whenever every card costs one of the bot's.
+  options.push({ cardId: null });
   let best: Candidate | null = null;
   for (const { cardId, how, pre = [], replace } of options) {
     const cmd: Command = replace ? { type: "DECIDE", cardId, how, replace } : { type: "DECIDE", cardId, how };
     const after = applyAllOrNull(state, [...pre, cmd]);
     if (!after) continue;
-    const value = evaluate(after, pi, w);
-    if (!best || value > best.value)
-      best = { commands: [...pre, cmd], state: after, value };
+    let cand: Candidate = { commands: [...pre, cmd], state: after, value: evaluate(after, pi, w) };
+    // RD-96: another decision may follow (a bonus card waiting for a give-up choice) — decide it too.
+    if (after.turn.phase === "decide" && after.currentPlayer === pi && depth < 4) {
+      const next = decideGreedy(after, pi, w, depth + 1);
+      if (!next) continue;
+      cand = { commands: [...cand.commands, ...next.commands], state: next.state, value: next.value };
+    } else if (after.turn.quickReturn && after.currentPlayer === pi && depth < 4) {
+      const q = quickReturnGreedy(after, pi, w);
+      if (!q) continue;
+      cand = { commands: [...cand.commands, ...q.commands], state: q.state, value: q.value };
+    }
+    if (!best || cand.value > best.value) best = cand;
   }
   return best;
 }
@@ -605,6 +616,11 @@ export function chooseTurn(
   const pi = state.currentPlayer;
   let start = state;
   const prefix: Command[] = [];
+  // RD-96: a turn left waiting on a card decision (e.g. a bonus card) — decide it.
+  if (state.turn.phase === "decide") {
+    const d = decideGreedy(state, pi, w);
+    if (d) return d.commands;
+  }
 
   // Invoke the best Instant Mastery first if that improves the position (RD-88: one Instant per turn).
   if (state.turn.phase === "rotate") {
@@ -630,7 +646,7 @@ export function chooseTurn(
       for (const id of playableFromHand(start, pi)) {
         // RD-90: with a choice of card to give up, try each; a forced (same-type) swap needs no choice.
         const room = roomFor(start, pi, id);
-        const tries: Command[] = room.replace.length > 1
+        const tries: Command[] = room.replace.length > 0
           ? room.replace.map((r) => ({ type: "PLAY_FROM_HAND", cardId: id, replace: r }) as Command)
           : [{ type: "PLAY_FROM_HAND", cardId: id }];
         let pick: { cmd: Command; state: GameState; value: number } | null = null;

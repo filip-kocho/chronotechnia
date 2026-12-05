@@ -6,10 +6,14 @@ import { CATEGORY_COLOR, CATEGORY_ICON } from './cardIcons';
  * RD-90: a card limit is reached and the player may choose which owned card to give up for the new one.
  * The given-up card goes to the bottom of its deck.
  */
-export function GiveUpChooser({ newCard, candidates, onPick, onCancel, hand }: {
+export function GiveUpChooser({ newCard, candidates, onPick, onCancel, hand, agenda, onDecline }: {
   newCard: string;
   /** RD-93: the hand is full — discard a hand card instead. */
   hand?: boolean;
+  /** RD-94: the Agenda limit is reached — return an Agenda to the deck. */
+  agenda?: boolean;
+  /** RD-96: refuse the new card instead (it is not taken). */
+  onDecline?: () => void;
   candidates: string[];
   onPick: (cardId: string) => void;
   onCancel: () => void;
@@ -19,8 +23,8 @@ export function GiveUpChooser({ newCard, candidates, onPick, onCancel, hand }: {
       <div className="flex items-center gap-1 text-[11px] text-amber-100">
         <ArrowDownToLine size={13} />
         <span>
-          {hand ? 'Hand full — discard one hand card to reserve ' : 'Card limit reached — give up one card for '}
-          <b>{getCard(newCard).name}</b> (it goes to the bottom of its deck):
+          {hand ? 'Hand full — discard one hand card to reserve ' : agenda ? 'Agenda limit reached — return one Agenda to take ' : 'Card limit reached — give up one card for '}
+          <b>{getCard(newCard).name}</b> (it goes to the bottom of its deck), or do not take it:
         </span>
         <button className="btn-icon ml-auto h-6 w-6" onClick={onCancel} title="Cancel" aria-label="Cancel">
           <X size={12} />
@@ -35,13 +39,21 @@ export function GiveUpChooser({ newCard, candidates, onPick, onCancel, hand }: {
               key={id}
               className="btn-sm gap-1 px-2"
               onClick={() => onPick(id)}
-              title={`${hand ? 'Discard' : 'Give up'} ${card.name}`}
-              aria-label={`${hand ? 'Discard' : 'Give up'} ${card.name}`}
+              title={`${hand ? 'Discard' : agenda ? 'Return' : 'Give up'} ${card.name}`}
+              aria-label={`${hand ? 'Discard' : agenda ? 'Return' : 'Give up'} ${card.name}`}
             >
               <Icon size={13} color={CATEGORY_COLOR[card.category]} /> {card.name}
             </button>
           );
         })}
+        <button
+          className="btn-sm gap-1 px-2"
+          onClick={onDecline ?? onCancel}
+          title={`Do not take ${getCard(newCard).name}: keep all your cards`}
+          aria-label={`Do not take ${getCard(newCard).name}`}
+        >
+          <X size={13} /> Don't take it
+        </button>
       </div>
     </div>
   );

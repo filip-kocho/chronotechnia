@@ -23,7 +23,7 @@ import { chargedWithHook, spendCharge, triggerEffects, useInstant } from './Mast
 import { sectorEnhancement, selectedEffects, tileChoicesNeeded } from './EnhancementEngine';
 import { claimAchievement, claimableAchievements, claimAchievements } from './ObjectiveEngine';
 import { checkEndgame } from './EndgameEngine';
-import { giveUpCard, roomFor } from './CardLimits';
+import { roomFor } from './CardLimits';
 import { MARKET_IDS, refillAtRoundStart, replaceMarket, rotateMarkets } from './CardEngine';
 import { cloneState } from '../utils/clone';
 import { toPile } from './EffectEngine';
@@ -190,6 +190,10 @@ function applyCommandUnsafe(state: GameState, command: Command): CommandResult {
       resolveMove(draft, option, command.choice);
       if (!wasQuick) applyTileGains(draft, command.tilePicks); // RD-62: rewards of the selected Enhancement tiles, once per turn
       if (wasQuick) draft.turn.quickReturn = undefined; // the quick return is done
+      if (draft.turn.phase !== 'decide') {
+        collectFromSelectedSectors(draft);
+        openBonusDecision(draft); // RD-96
+      }
       if (draft.turn.phase !== 'decide' && !draft.turn.quickReturn) endTurn(draft);
       return { ok: true, state: draft };
     }
@@ -198,8 +202,9 @@ function applyCommandUnsafe(state: GameState, command: Command): CommandResult {
       const draft = clone(state);
       for (const line of resolveDecision(draft, command.cardId, command.how, command.replace)) log(draft, 'card', line);
       draft.turn.phase = 'move';
-      collectFromRotatedWheel(draft);
-      endTurn(draft);
+      collectFromSelectedSectors(draft);
+      openBonusDecision(draft); // RD-96: a bonus card waiting for the player's choice
+      if ((draft.turn.phase as string) !== 'decide' && !draft.turn.quickReturn) endTurn(draft);
       return { ok: true, state: draft };
     }
     case 'EXCHANGE': {
@@ -385,7 +390,7 @@ function resolveMove(draft: GameState, option: MoveOption, choice: ActionChoice 
     if (draft.turn.phase === 'decide') return; // resumed by DECIDE
   }
 
-  collectFromRotatedWheel(draft);
+  collectFromSelectedSectors(draft);
 
   if (option.kind === 'return') {
     const got = absorbTf(draft, collectSettled(draft.board.portal));
@@ -449,28 +454,54 @@ function applyTileGains(draft: GameState, picks?: TilePicks): void {
 }
 
 /**
- * A bonus Artifact / Mastery drawn from the top of its deck (spot bonus, Enhancement tile). RD-90: an Artifact of a
- * type the player owns replaces it; a Mastery beyond the Chronomancer limit is not taken (there is no choice to make
- * mid-move) and goes back under its deck. Returns the log text.
+ * A bonus Artifact / Mastery drawn from the top of its deck (spot bonus, Enhancement tile). RD-90 / RD-96: when taking
+ * it means giving up one of the player's cards, it waits for the player's choice (give a card up, or leave the bonus
+ * card) as a 'keepBonus' decision; with no room at all it goes back under its deck. Returns the log text.
  */
-function gainBonusCard(draft: GameState, id: string): string {
+export function gainBonusCard(draft: GameState, id: string): string {
   const pi = draft.currentPlayer;
   const player = draft.players[pi] as PlayerState;
   const room = roomFor(draft, pi, id);
   const isArtifact = getCard(id).category === 'artifact';
   const name = isArtifact ? `Artifact ${getArtifact(id).name}` : `Temporal Mastery ${getMastery(id).name}`;
-  if (!room.ok || room.replace.length > 1) {
+  if (!room.ok) {
     (isArtifact ? draft.supply.artifactDeck : draft.supply.masteryDeck).push(id);
     return `${name} not taken (${room.reason ?? 'card limit reached'})`;
   }
-  const gaveUp = room.replace.length ? `, ${giveUpCard(draft, pi, room.replace[0]!)}` : '';
+  if (room.replace.length) {
+    (draft.turn.bonusQueue ??= []).push(id);
+    return `${name} drawn — card limit reached: choose a card to give up, or leave it`;
+  }
   if (!isArtifact) {
     player.assets.masteries.push({ id, charges: getMastery(id).capacity });
-    return `${name}${gaveUp}`;
+    return name;
   }
   player.assets.artifacts.push(id);
   const fx = applyEffects(draft, pi, getArtifact(id).discovery);
-  return `${name}${fx.length ? ` (${fx.join(', ')})` : ''}${gaveUp}`;
+  return `${name}${fx.length ? ` (${fx.join(', ')})` : ''}`;
+}
+
+/** RD-96: open the next queued bonus-card choice as a decision (when no other decision is open). */
+export function openBonusDecision(draft: GameState): void {
+  const queue = draft.turn.bonusQueue;
+  while (!draft.turn.pending && queue?.length) {
+    const id = queue.shift()!;
+    const room = roomFor(draft, draft.currentPlayer, id);
+    const deck = getCard(id).category === 'artifact' ? draft.supply.artifactDeck : draft.supply.masteryDeck;
+    if (!room.ok) {
+      deck.push(id);
+      log(draft, 'card', `${getCard(id).name} not taken (${room.reason ?? 'card limit reached'})`);
+      continue;
+    }
+    if (!room.replace.length) {
+      // Room was made meanwhile: take it at once.
+      draft.turn.pending = { kind: 'keepBonus', options: [id], fromDeck: true, discount: 0, optional: true };
+      for (const line of resolveDecision(draft, id, 'take')) log(draft, 'card', line);
+      continue;
+    }
+    draft.turn.pending = { kind: 'keepBonus', options: [id], fromDeck: true, discount: 0, optional: true };
+    draft.turn.phase = 'decide';
+  }
 }
 
 /** RD-60: rewards of the spot itself — resources, a random Artifact / Mastery, removed Fractures. */
@@ -512,27 +543,33 @@ function absorbTf(draft: GameState, got: Pile): Pile {
   return out;
 }
 
-/** Collect the settled contents of the selected sector of the wheel rotated this turn (RD-09). */
-function collectFromRotatedWheel(draft: GameState): void {
+/**
+ * RD-95 (designer ruling 2026-12-05, amends RD-09): a worker move collects the settled contents of the selected
+ * sector of BOTH of the player's wheels (Gate and Profession), whether or not they were turned this turn.
+ * Once per turn (a quick return does not collect again).
+ */
+function collectFromSelectedSectors(draft: GameState): void {
+  if (draft.turn.collected) return;
+  draft.turn.collected = true;
   const player = draft.players[draft.currentPlayer] as PlayerState;
-  const mech = draft.turn.rotation?.mechanism;
-  if (mech !== 'gate' && mech !== 'profession') return;
-  const sector = mech === 'gate' ? selectedGateSector(player) : selectedProfessionSector(draft);
-  const slot = mech === 'gate' ? player.gateWheel.sectors[sector]! : player.professionWheel.sectors[sector]!;
-  let got = absorbTf(draft, collectSettled(slot));
-  // A 'collectBonus' Enhancement on the collected sector adds its bonus (RD-35).
-  const enh = sectorEnhancement(player, mech, sector);
-  if (enh?.effect.kind === 'collectBonus') got = addPiles(got, toPile(enh.effect.pile));
-  if (!pileIsEmpty(got)) {
-    player.inventory = addPiles(player.inventory, got);
-    log(draft, 'collect', `Collected ${formatPile(got)} from selected ${mech === 'gate' ? 'Gate' : 'Profession'} sector${enh?.effect.kind === 'collectBonus' ? ' (incl. Enhancement bonus)' : ''}`);
+  for (const mech of ['gate', 'profession'] as const) {
+    const sector = mech === 'gate' ? selectedGateSector(player) : selectedProfessionSector(draft);
+    const slot = mech === 'gate' ? player.gateWheel.sectors[sector]! : player.professionWheel.sectors[sector]!;
+    let got = absorbTf(draft, collectSettled(slot));
+    // A 'collectBonus' Enhancement on the collected sector adds its bonus (RD-35).
+    const enh = sectorEnhancement(player, mech, sector);
+    if (enh?.effect.kind === 'collectBonus') got = addPiles(got, toPile(enh.effect.pile));
+    if (!pileIsEmpty(got)) {
+      player.inventory = addPiles(player.inventory, got);
+      log(draft, 'collect', `Collected ${formatPile(got)} from selected ${mech === 'gate' ? 'Gate' : 'Profession'} sector${enh?.effect.kind === 'collectBonus' ? ' (incl. Enhancement bonus)' : ''}`);
+    }
   }
 }
 
 function labReturn(draft: GameState, player: PlayerState, worker: Worker, fromLabel: string, target: MoveTarget): void {
   if (target.zone === 'lab-card') {
     log(draft, 'move', `${worker.profession} ${fromLabel} → Origin → Lab card spot`);
-    for (const line of performCardOperation(draft, worker, target.cardId, target.mode, target.sector)) {
+    for (const line of performCardOperation(draft, worker, target.cardId, target.mode, target.sector, target.discard)) {
       log(draft, line.includes('COMPLETED') ? 'complete' : 'card', line);
     }
     return;

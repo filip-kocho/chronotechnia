@@ -46,12 +46,12 @@ export interface MoveOption {
   cardCost?: Pile;
 }
 
-/** What a return move will collect before its Lab action: selected wheel sector (if rotated) + portal (settled). */
+/** What a return move will collect before its Lab action: both selected wheel sectors (RD-95) + portal (settled). */
 export function returnCollectionPreview(state: GameState, playerIndex: number): Pile {
   const player = state.players[playerIndex] as PlayerState;
-  const mech = state.turn.rotation?.mechanism;
   let pile = state.board.portal.settled;
-  if (mech === 'gate' || mech === 'profession') {
+  if (state.turn.collected) return pile;
+  for (const mech of ['gate', 'profession'] as const) {
     const sector = mech === 'gate' ? selectedGateSector(player) : selectedProfessionSector(state);
     const wheel = mech === 'gate' ? player.gateWheel : player.professionWheel;
     pile = addPiles(pile, wheel.sectors[sector]!.settled);
@@ -204,7 +204,7 @@ export function returnOptions(state: GameState, playerIndex: number, w: Worker):
           workerId: w.id,
           kind: 'return',
           from: w.location,
-          to: { zone: 'lab-card', cardId: spot.cardId, mode: spot.mode, ...(spot.sector !== undefined ? { sector: spot.sector } : {}) },
+          to: { zone: 'lab-card', cardId: spot.cardId, mode: spot.mode, ...(spot.sector !== undefined ? { sector: spot.sector } : {}), ...(spot.discard ? { discard: spot.discard } : {}) },
           spaceTf: 0,
           qualifiesForFuture: true,
           cardLabel: spot.label,
@@ -232,7 +232,7 @@ export function getLegalMoves(state: GameState): MoveOption[] {
 export function sameTarget(a: MoveTarget, b: MoveTarget): boolean {
   if (a.zone === 'lab-return') return b.zone === 'lab-return';
   if (a.zone === 'board') return b.zone === 'board' && a.spaceId === b.spaceId;
-  return b.zone === 'lab-card' && a.cardId === b.cardId && a.mode === b.mode && (a.sector ?? null) === (b.sector ?? null);
+  return b.zone === 'lab-card' && a.cardId === b.cardId && a.mode === b.mode && (a.sector ?? null) === (b.sector ?? null) && (a.discard ?? null) === (b.discard ?? null);
 }
 
 const PROF_NAME: Record<Profession, string> = {

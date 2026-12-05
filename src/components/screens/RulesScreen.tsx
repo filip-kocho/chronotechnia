@@ -211,7 +211,8 @@ export function RulesScreen() {
               </li>
               <li>
                 <b>Resolve</b> — in order: Fractures for a crowded spot, the action itself, then you collect whatever earlier payments wait on the
-                sectors you have selected. A worker coming home also empties the Future Portal.
+                selected sector of <b>both</b> your wheels (Gate and Profession), whether you turned them or not <Rd n="RD-95" />. A worker coming
+                home also empties the Future Portal.
               </li>
               <li>
                 <b>End of turn</b> — every public Achievement you now meet is claimed automatically. Next player.
@@ -462,6 +463,12 @@ export function RulesScreen() {
               Chronomancers and installed Wheel Enhancements than Explorers. To take one more, give up a card you own — the one of the same type,
               or one of your choice at a worker limit. It goes to the bottom of its deck; a card a worker stands on cannot be given up. Your
               laboratory shows each count and its limit (e.g. 2/3).
+            </p>
+            <p>
+              <b>You always decide</b> <Rd n="RD-96" />: no card leaves your hand or your laboratory unless you choose it. Whenever taking a card
+              would cost you one — a same-type swap, a card limit, a full hand, the Agenda limit, or a bonus Artifact or Mastery from a spot or
+              tile — you are asked which card to give up, or you may <b>not take</b> the new card (a drawn card then goes to the bottom of its
+              deck). A tile that costs a card or a worker lets you pick which hand card, Artifact or worker to discard.
             </p>
             <p>
               <b>Open markets.</b> The Technology, Facility and Wheel Enhancement markets and the public Achievements each show players + 1 cards.

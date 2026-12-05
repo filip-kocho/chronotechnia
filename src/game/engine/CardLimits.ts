@@ -120,14 +120,52 @@ export function giveUpCard(draft: GameState, pi: number, cardId: string): string
 }
 
 /**
- * Make room for `cardId` before it is taken (mutates the draft). `choice` names the card to give up when there is
- * more than one candidate. Returns a log suffix ('' when nothing was given up). Throws when there is no room.
+ * Make room for `cardId` before it is taken (mutates the draft). `choice` names the card to give up — required
+ * whenever a card must go (RD-96), even when there is only one candidate. Returns a log suffix ('' when nothing was given up). Throws when there is no room.
  */
 export function makeRoom(draft: GameState, pi: number, cardId: string, choice?: string): string {
   const room = roomFor(draft, pi, cardId);
   if (!room.ok) throw new RuleError(room.reason ?? 'No room for that card.');
   if (!room.replace.length) return '';
-  const pick = choice && room.replace.includes(choice) ? choice : room.replace.length === 1 ? room.replace[0]! : null;
-  if (!pick) throw new RuleError(`Choose which card to give up: ${room.replace.map((id) => getCard(id).name).join(', ')}`);
+  // RD-96: the player always decides — even a forced same-type swap is never made for them.
+  const pick = choice && room.replace.includes(choice) ? choice : null;
+  if (!pick) throw new RuleError(`Choose which card to give up (or do not take it): ${room.replace.map((id) => getCard(id).name).join(', ')}`);
   return ` (${giveUpCard(draft, pi, pick)})`;
+}
+
+/** RD-96: a hand card the player chose to discard goes to the bottom of its deck. Returns a log fragment. */
+export function discardHandCard(draft: GameState, pi: number, cardId: string): string {
+  const hand = (draft.players[pi] as PlayerState).assets.hand ?? [];
+  const at = hand.findIndex((h) => h.id === cardId);
+  if (at < 0) throw new RuleError('That card is not in your hand.');
+  hand.splice(at, 1);
+  const card = getCard(cardId);
+  const { supply } = draft;
+  if (card.category === 'technology') supply.technologyDeck.push(cardId);
+  else if (card.category === 'facility') supply.facilityDeck.push(cardId);
+  else supply.projectDecks[(card as { type: keyof typeof supply.projectDecks }).type].push(cardId);
+  return `discarded ${card.name} from hand (to the bottom of its deck)`;
+}
+
+/**
+ * RD-96: the workers a player may choose to discard (an Enhancement's DW cost) — one per profession, in the Lab,
+ * never the paying Explorer, and never one whose loss would leave more cards than the RD-90 limits allow.
+ */
+export function workerDiscardOptions(state: GameState, pi: number, exceptId: string): string[] {
+  const player = state.players[pi] as PlayerState;
+  const out: string[] = [];
+  const seen = new Set<Profession>();
+  for (const w of state.workers) {
+    if (w.owner !== pi || w.id === exceptId || seen.has(w.profession)) continue;
+    if (w.location.zone !== 'lab-start' && w.location.zone !== 'lab-return') continue;
+    if (state.config.cardLimits) {
+      const left = workerCount(state, pi, w.profession) - 1;
+      const cat = (Object.keys(LIMIT_PROFESSION) as (keyof typeof LIMIT_PROFESSION)[]).find((c) => LIMIT_PROFESSION[c] === w.profession);
+      const owned = cat ? ownedOf(player, cat).length : installedEnhancements(player) + 1; // explorer: the new tile counts
+      if (owned > left) continue;
+    }
+    seen.add(w.profession);
+    out.push(w.id);
+  }
+  return out;
 }

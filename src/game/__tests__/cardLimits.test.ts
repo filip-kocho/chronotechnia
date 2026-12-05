@@ -28,13 +28,14 @@ const play = (s: GameState, cardId: string, replace?: string) => {
 
 /** RD-90 (designer ruling 2026-12-05): one card per type; no more cards than workers of the matching profession. */
 describe('RD-90 card limits', () => {
-  it('a Technology of a type you own replaces it; the old one goes to the bottom of the deck', () => {
+  it('a Technology of a type you own replaces it — only when the player names it (RD-96); the old one goes to the deck bottom', () => {
     const s = game();
     const a = techOf('energy', 0);
     const b = techOf('energy', 1);
     s.players[0]!.assets.technologies = [a.id];
     expect(roomFor(s, 0, b.id)).toEqual({ ok: true, replace: [a.id], reason: null });
-    const r = play(s, b.id);
+    expect(play(structuredClone(s), b.id).ok).toBe(false); // never swapped without asking
+    const r = play(s, b.id, a.id);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.players[0]!.assets.technologies).toEqual([b.id]);

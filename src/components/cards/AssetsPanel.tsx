@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CircleArrowUp, EyeOff, Hand, Play, RefreshCw } from 'lucide-react';
+import { ArrowDownToLine, CircleArrowUp, EyeOff, Hand, Play, RefreshCw, X } from 'lucide-react';
 import { getAchievement, getAgenda, getCard, getEnhancement, getMastery } from '../../game/data/cards';
 import type { MoveOption } from '../../game/engine/MovementEngine';
 import { achievementsOf, agendaScore } from '../../game/engine/ObjectiveEngine';
@@ -209,10 +209,10 @@ export function AssetsPanel({
                       className="btn-sm btn-sm-on w-full justify-center"
                       onClick={() => {
                         const room = roomFor(game, playerIndex, h.id);
-                        if (room.replace.length > 1) setChoosing(h.id);
+                        if (room.replace.length > 0) setChoosing(h.id); // RD-96: always ask
                         else dispatch({ type: 'PLAY_FROM_HAND', cardId: h.id });
                       }}
-                      title={`Play ${getCard(h.id).name} into your field (${cost})${swapNote(roomFor(game, playerIndex, h.id).replace)}${roomFor(game, playerIndex, h.id).replace.length > 1 ? ' — card limit reached: choose a card to give up' : ''}`}
+                      title={`Play ${getCard(h.id).name} into your field (${cost})${swapNote(roomFor(game, playerIndex, h.id).replace)}${roomFor(game, playerIndex, h.id).replace.length > 0 ? ' — card limit reached: choose a card to give up' : ''}`}
                       aria-label={`Play ${getCard(h.id).name}`}
                     >
                       <Play size={13} /> Play ({cost})
@@ -438,15 +438,47 @@ function InstallPanel({
   onCardMove: (m: MoveOption) => void;
 }) {
   const ids = [...new Set(installs.map((m) => (m.to as { cardId: string }).cardId))];
+  // RD-96: a tile that costs a card (DC) or a worker (DW) — the player chooses which one to discard.
+  const [picking, setPicking] = useState<MoveOption[] | null>(null);
+  const discardLabel = (d: string) => {
+    const w = game.workers.find((x) => x.id === d);
+    return w ? `a ${PROFESSION_LABEL[w.profession]}` : getCard(d).name;
+  };
+  const pickTile = picking ? getEnhancement((picking[0]!.to as { cardId: string }).cardId) : null;
   return (
     <div id="install-panel" className="rounded-lg border border-teal-300/30 bg-teal-950/20 p-2">
+      {picking && pickTile && (
+        <div className="give-up-chooser mb-2 flex flex-col gap-1.5 rounded-lg border border-amber-400/60 bg-black/60 p-2" role="group" aria-label="Choose what to discard">
+          <div className="flex items-center gap-1 text-[11px] text-amber-100">
+            <ArrowDownToLine size={13} />
+            <span>
+              <b>{pickTile.name}</b> costs {pickTile.discard === 'worker' ? 'one of your workers' : 'a hand card or an Artifact (to the bottom of its deck)'}. Choose which, or do not install it:
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {picking.map((m) => {
+              const d = (m.to as { discard: string }).discard;
+              return (
+                <button key={d} className="btn-sm gap-1 px-2" onClick={() => { setPicking(null); onCardMove(m); }} title={`Discard ${discardLabel(d)}`} aria-label={`Discard ${discardLabel(d)}`}>
+                  {discardLabel(d)}
+                </button>
+              );
+            })}
+            <button className="btn-sm gap-1 px-2" onClick={() => setPicking(null)} title="Do not install this tile" aria-label="Do not install this tile">
+              <X size={13} /> Don't install
+            </button>
+          </div>
+        </div>
+      )}
       <h4 className="mb-1 flex items-center gap-1 text-[11px] uppercase tracking-[0.2em] text-teal-200" title="Explorer: install a Wheel Enhancement">
         <ProfessionGlyph profession="explorer" /> <CategoryGlyph category="enhancement" />
       </h4>
       <div className="flex flex-wrap gap-2">
         {ids.map((cardId) => {
           const card = getEnhancement(cardId);
-          const moves = installs.filter((m) => m.to.zone === 'lab-card' && m.to.cardId === cardId);
+          const all = installs.filter((m) => m.to.zone === 'lab-card' && m.to.cardId === cardId);
+          const sectorOf = (m: MoveOption) => (m.to as { sector: number }).sector;
+          const moves = all.filter((m, i) => all.findIndex((x) => sectorOf(x) === sectorOf(m)) === i); // one button per sector
           return (
             <CardView
               key={cardId}
@@ -464,7 +496,11 @@ function InstallPanel({
                       <button
                         key={sector}
                         className={`btn-icon h-7 w-7 ${current ? 'border-amber-300/60' : ''}`}
-                        onClick={() => onCardMove(m)}
+                        onClick={() => {
+                          const variants = all.filter((x) => sectorOf(x) === sector);
+                          if ((m.to as { discard?: string }).discard) setPicking(variants);
+                          else onCardMove(m);
+                        }}
                         title={label}
                         aria-label={label}
                       >

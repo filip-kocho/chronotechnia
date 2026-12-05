@@ -15,6 +15,7 @@ const TITLE: Record<string, string> = {
   keepProject: 'Initiate one Project',
   keepMastery: 'Keep one Temporal Mastery',
   keepAgenda: 'Take a private Research Agenda',
+  keepBonus: 'Bonus card: make room for it?',
 };
 
 const VERB: Record<string, string> = {
@@ -24,6 +25,7 @@ const VERB: Record<string, string> = {
   keepProject: 'Initiate',
   keepMastery: 'Keep',
   keepAgenda: 'Take',
+  keepBonus: 'Take',
 };
 
 /** The paused card decision after a worker lands on a card action. */
@@ -34,7 +36,9 @@ export function DecisionPanel({ game }: { game: GameState }) {
   const pending = game.turn.pending;
   if (!pending) return null;
   const options = decisionOptions(game);
-  const anyLegal = options.some((o) => o.legal);
+  // RD-96: a card that costs one of the player's own may always be refused.
+  const anyFree = options.some((o) => o.legal && !o.replace?.length);
+  const mayDecline = pending.optional || !anyFree;
   const hand = game.players[game.currentPlayer]!.assets.hand?.length ?? 0;
   const science = pending.kind === 'researchTechnology' || pending.kind === 'buildFacility';
   const handMode = game.config.cardHand && (science || pending.kind === 'keepProject');
@@ -63,10 +67,10 @@ export function DecisionPanel({ game }: { game: GameState }) {
         key={o.how}
         className="btn-sm btn-sm-on flex-1 justify-center disabled:opacity-40"
         disabled={!o.legal}
-        onClick={() => ((o.replace?.length ?? 0) > 1 ? setChoosing(o) : dispatch({ type: 'DECIDE', cardId: o.cardId, how: o.how }))}
+        onClick={() => ((o.replace?.length ?? 0) > 0 ? setChoosing(o) : dispatch({ type: 'DECIDE', cardId: o.cardId, how: o.how }))}
         title={
           o.reason ??
-          `${label}${science && o.how !== 'reserve' ? ` for ${formatPile(o.cost)}` : ''}${swapNote(o.replace)}${(o.replace?.length ?? 0) > 1 ? (o.how === 'reserve' ? ' — hand full: choose a hand card to discard' : ' — card limit reached: choose a card to give up') : ''}`
+          `${label}${science && o.how !== 'reserve' ? ` for ${formatPile(o.cost)}` : ''}${swapNote(o.replace)}${(o.replace?.length ?? 0) > 0 ? (o.how === 'reserve' ? ' — hand full: choose a hand card to discard' : pending.kind === 'keepAgenda' ? ' — Agenda limit reached: choose one to return' : ' — card limit reached: choose a card to give up') : ''}`
         }
         aria-label={`${label}: this card`}
       >
@@ -81,20 +85,23 @@ export function DecisionPanel({ game }: { game: GameState }) {
       <div>
         <h3 className="font-display text-base text-brass-100">{TITLE[pending.kind]}</h3>
         <p className="text-[11px] text-slate-400">
-          {pending.fromDeck ? 'Revealed from the deck; the rest go to the bottom.' : 'From the face-up market; its place refills at the start of the next round.'}
+          {pending.kind === 'keepBonus' ? '' : pending.fromDeck ? 'Revealed from the deck; the rest go to the bottom.' : 'From the face-up market; its place refills at the start of the next round.'}
           {pending.discount > 0 && ` Building from the market gets −${pending.discount} ${pending.discountResource ?? 'on any resource'}.`}
           {handMode && science && ` Or reserve one market card into your hand (hand ${hand}/${game.config.handLimit}${hand >= game.config.handLimit ? ' — full: you will discard one' : ''}); hand cards are built here later at full cost.`}
           {handMode && pending.kind === 'keepProject' && ` Start a Project now (you must own its Facility types) or reserve it into your hand (${hand}/${game.config.handLimit}); hand Projects can be started here later.`}
           {!handMode && science && ' Requirements need owned types only — nothing is consumed.'}
           {pending.kind === 'keepAgenda' &&
             game.players[game.currentPlayer]!.assets.agendas.length >= game.config.maxActiveAgendas &&
-            ` You hold ${game.config.maxActiveAgendas}: the new one replaces your oldest.`}
+            ` You hold ${game.config.maxActiveAgendas}: choose which one to return for the new one, or take none.`}
+          {pending.kind === 'keepBonus' && ' A reward drawn this turn. You are at a card limit: give up one of your cards for it (to the bottom of its deck), or leave it.'}
         </p>
       </div>
       {choosing && (
         <GiveUpChooser
           newCard={choosing.cardId}
           hand={choosing.how === 'reserve'}
+          agenda={pending.kind === 'keepAgenda'}
+          onDecline={mayDecline ? () => { setChoosing(null); dispatch({ type: 'DECIDE', cardId: null }); } : undefined}
           candidates={choosing.replace ?? []}
           onCancel={() => setChoosing(null)}
           onPick={(id) => {
@@ -165,7 +172,7 @@ export function DecisionPanel({ game }: { game: GameState }) {
           </div>
         </div>
       )}
-      {(pending.optional || !anyLegal) && (
+      {mayDecline && (
         <button className="btn-icon h-8 w-8 self-start" onClick={() => dispatch({ type: 'DECIDE', cardId: null })} title="Take nothing" aria-label="Take nothing">
           <Ban size={15} />
         </button>

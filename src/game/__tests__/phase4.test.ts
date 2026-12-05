@@ -205,9 +205,14 @@ describe('Wheel Enhancements — sector tiles (RD-62)', () => {
     s.supply.enhancementMarket = [t.id, tile('γ | δ — II').id]; // the second costs 2 TF
     const explorer = s.workers.find((w) => w.id === 'p0-explorer-1')!;
     const before = s.workers.filter((w) => w.owner === 0).length;
-    const dw = cardSpotsFor(s, explorer).find((o) => o.cardId === t.id)!;
-    performCardOperation(s, explorer, dw.cardId, dw.mode, dw.sector);
+    // RD-96: one option per worker the player may give up (one per profession); the player picks.
+    const dws = cardSpotsFor(s, explorer).filter((o) => o.cardId === t.id && o.sector === cardSpotsFor(s, explorer).find((x) => x.cardId === t.id)!.sector);
+    expect(dws.length).toBeGreaterThan(1);
+    const dw = dws.find((o) => s.workers.find((w) => w.id === o.discard)!.profession === 'architect')!;
+    expect(() => performCardOperation(structuredClone(s), explorer, dw.cardId, dw.mode, dw.sector)).toThrow(/Choose/);
+    performCardOperation(s, explorer, dw.cardId, dw.mode, dw.sector, dw.discard);
     expect(s.workers.filter((w) => w.owner === 0)).toHaveLength(before - 1);
+    expect(s.workers.some((w) => w.id === dw.discard)).toBe(false);
     const s2 = setupGame();
     s2.supply.enhancementMarket = [tile('γ | δ — II').id];
     const e2 = s2.workers.find((w) => w.id === 'p0-explorer-1')!;
@@ -318,7 +323,7 @@ describe('Scientific Achievements', () => {
 });
 
 describe('Research Agendas', () => {
-  it('M5 Scientific Council offers Agendas; at the limit the new one replaces the oldest', () => {
+  it('M5 Scientific Council offers Agendas; at the limit the player chooses which one to return (RD-96)', () => {
     const s0 = setupGame();
     s0.config.maxActiveAgendas = 2;
     s0.players[0]!.assets.agendas = ['AGD-01', 'AGD-02'];
@@ -328,9 +333,10 @@ describe('Research Agendas', () => {
     expect(s.turn.pending!.options).toHaveLength(3);
     expect(s.turn.pending!.optional).toBe(true);
     const pick = s.turn.pending!.options[1]!;
-    s = applyAll(s, [{ type: 'DECIDE', cardId: pick }]);
-    expect(P(s, 0).assets.agendas).toEqual(['AGD-02', pick]);
-    expect(s.supply.agendaDeck.includes('AGD-01')).toBe(true);
+    expect(applyCommand(s, { type: 'DECIDE', cardId: pick }).ok).toBe(false); // must choose
+    s = applyAll(s, [{ type: 'DECIDE', cardId: pick, replace: 'AGD-02' }]);
+    expect(P(s, 0).assets.agendas).toEqual(['AGD-01', pick]);
+    expect(s.supply.agendaDeck.includes('AGD-02')).toBe(true);
   });
 
   it('threshold and per-unit scoring (incl. the spec example: 15 LP with ≥5 TF)', () => {

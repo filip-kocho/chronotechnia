@@ -174,7 +174,12 @@ function startProject(draft: GameState, pi: number, cardId: string, where: strin
 /** The pending decision's options with legality and the exact price for the active player. */
 export function decisionOptions(state: GameState): DecisionOption[] {
   const pi = state.currentPlayer;
+  const pending = state.turn.pending;
+  const player = state.players[pi] as PlayerState;
+  // RD-94 / RD-96: at the Agenda limit the player chooses which Agenda to return (or takes none).
+  const agendaFull = pending?.kind === 'keepAgenda' && player.assets.agendas.length >= state.config.maxActiveAgendas;
   return rawOptions(state).map((o) => {
+    if (agendaFull) return { ...o, replace: [...player.assets.agendas] };
     if (!GAINS.has(o.how)) return o;
     const room = roomFor(state, pi, o.cardId);
     if (!room.ok) return o.legal ? { ...o, legal: false, reason: room.reason } : o;
@@ -243,12 +248,13 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
   let chosen: DecisionOption | undefined;
 
   if (cardId === null) {
-    if (!pending.optional && options.some((o) => o.legal)) throw new RuleError('You must keep one of the revealed cards.');
-    lines.push('Took nothing');
+    // RD-96: the player may always refuse a card that would cost them one of theirs.
+    if (!pending.optional && options.some((o) => o.legal && !o.replace?.length)) throw new RuleError('You must keep one of the revealed cards.');
+    lines.push(pending.kind === 'keepBonus' ? `Left ${getCard(pending.options[0]!).name} (to the bottom of its deck): kept all own cards` : 'Took nothing');
   } else {
     const matching = options.filter((o) => o.cardId === cardId && (!how || o.how === how));
     // Without a choice of card to give up, prefer a way that needs none (RD-90 / RD-93).
-    const opt = matching.find((o) => o.legal && (replace || (o.replace?.length ?? 0) <= 1)) ?? matching.find((o) => o.legal) ?? matching[0];
+    const opt = matching.find((o) => o.legal && (replace || !o.replace?.length)) ?? matching.find((o) => o.legal) ?? matching[0];
     if (!opt) throw new RuleError('That card is not one of the options.');
     if (!opt.legal) throw new RuleError(opt.reason ?? 'Illegal choice.');
     chosen = opt;
@@ -310,12 +316,26 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
         lines.push(`Discovered Temporal Mastery ${name} (${capacity} charge${capacity === 1 ? '' : 's'})`);
         break;
       }
+      case 'keepBonus': {
+        // RD-96: a bonus Artifact / Mastery the player chose to make room for.
+        if (category === 'artifact') {
+          player.assets.artifacts.push(cardId);
+          const fx = applyEffects(draft, pi, getArtifact(cardId).discovery);
+          lines.push(`Took bonus Artifact ${name}${fx.length ? `: ${fx.join(', ')}` : ''}`);
+        } else {
+          const capacity = getMastery(cardId).capacity;
+          player.assets.masteries.push({ id: cardId, charges: capacity });
+          lines.push(`Took bonus Temporal Mastery ${name}`);
+        }
+        break;
+      }
       case 'keepAgenda': {
-        // RD-34: at the limit, the new Agenda replaces the oldest one (which returns to the deck bottom).
+        // RD-94 / RD-96: at the limit, the player chooses which Agenda returns to the deck bottom.
         if (player.assets.agendas.length >= draft.config.maxActiveAgendas) {
-          const dropped = player.assets.agendas.shift()!;
-          draft.supply.agendaDeck.push(dropped);
-          lines.push('Oldest private Agenda returned to the deck');
+          if (!replace || !player.assets.agendas.includes(replace)) throw new RuleError('You hold the most Agendas: choose one to return (or take none).');
+          player.assets.agendas = player.assets.agendas.filter((x) => x !== replace);
+          draft.supply.agendaDeck.push(replace);
+          lines.push('A private Agenda returned to the deck');
         }
         player.assets.agendas.push(cardId);
         lines.push('Took a private Research Agenda');
@@ -331,8 +351,10 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
   const { supply } = draft;
   if (pending.fromDeck) {
     const deck =
-      pending.kind === 'keepArtifact'
+      pending.kind === 'keepArtifact' || (pending.kind === 'keepBonus' && getCard(pending.options[0]!).category === 'artifact')
         ? supply.artifactDeck
+        : pending.kind === 'keepBonus'
+          ? supply.masteryDeck
         : pending.kind === 'researchTechnology'
           ? supply.technologyDeck
           : pending.kind === 'keepMastery'
