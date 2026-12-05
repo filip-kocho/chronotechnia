@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Bot, Bug, Download, Eye, EyeOff, History, Home, Library, Upload } from 'lucide-react';
 import { AudioToggles } from '../ui/AudioToggles';
-import { Blueprint, Cartouche, OrnateCorners, Skyline } from '../ui/Ornate';
+import { Blueprint, OrnateCorners, Skyline } from '../ui/Ornate';
 import { GameOverPanel } from '../ui/GameOverPanel';
 import { HandoffOverlay } from '../ui/HandoffOverlay';
 import { Toasts } from '../ui/Toasts';
@@ -194,19 +194,18 @@ export function GameScreen({ game }: { game: GameState }) {
         <main className="flex min-w-0 flex-col gap-5">
           {/* Live: `display` includes the active player's rotation preview. */}
           <Scoreboard game={display} viewing={viewing} onView={(p) => setViewOverride({ turn: game.turnNumber, player: p })} />
-          {/* Designer request 2026-12-04: the main board framed like the Laboratory — brass, blueprints, a title plate, the city. */}
+          {/* Designer request 2026-12-04: the main board framed like the Laboratory — brass, blueprints, the city. */}
           <div className="board-stage ornate-board mx-auto flex w-full max-w-[880px] flex-col items-center">
             <Blueprint variant="board" />
             <OrnateCorners size={112} />
-            <Cartouche title="The Map of Time" subtitle="Past · Present · Future" className="relative z-10 mb-1" />
             <div className="aspect-square w-full">
               <MainBoard game={display} ui={ui} />
             </div>
             <Skyline className="board-skyline relative z-[1] block h-[110px] w-[calc(100%+4.8%)]" seed={11} />
           </div>
           <AchievementsPanel game={game} />
-          <ActionLog game={game} />
           <MarketPanel game={game} />
+          <ActionLog game={game} />
           {debug && <DebugPanel game={display} />}
         </main>
 
