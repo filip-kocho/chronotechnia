@@ -6,7 +6,7 @@ import type { Direction, Mechanism } from '../types/board';
 import type { ActionChoice, Command, GameState, TilePicks } from '../types/game';
 import { deserializeGame, serializeGame } from '../utils/serialization';
 import { chooseTurn } from '../ai/Bot';
-import { playCommands, playTicks } from '../../components/ui/sound';
+import { playDenied, playTicks, playTurnSounds, playYourTurn } from '../../components/ui/sound';
 
 /** Pause before a bot moves, so its turn can be followed on the board. */
 export const BOT_DELAY_MS = 900;
@@ -139,6 +139,7 @@ export const useGameStore = create<Store>((set, get) => {
     for (const cmd of commands) {
       const r = applyCommand(state, cmd);
       if (!r.ok) {
+        playDenied();
         set({ error: r.error });
         return false;
       }
@@ -148,7 +149,7 @@ export const useGameStore = create<Store>((set, get) => {
     // Once face-down cards are revealed, undoing would let a player peek at the deck: lock the turn.
     const revealed = state.turn.phase === 'decide' && !!state.turn.pending?.fromDeck;
     persist(state);
-    playCommands(commands);
+    playTurnSounds(game, state, commands);
     set({
       game: state,
       handoff: turnEnded && needsHandoff(state, get().privacy),
@@ -173,12 +174,14 @@ export const useGameStore = create<Store>((set, get) => {
       const { previews } = get();
       const err = applyPreviews(game, previews).error;
       if (err) {
+        playDenied();
         set({ error: err });
         return null;
       }
       return previews.map((p) => ({ type: 'ROTATE' as const, ...p }));
     }
     if (!preview) {
+      playDenied();
       set({ error: 'Turn a wheel first: use the arrows on your Gate wheel, Profession wheel or the Future dial.' });
       return null;
     }
@@ -214,7 +217,9 @@ export const useGameStore = create<Store>((set, get) => {
             if (!r.ok) throw new Error(r.error);
             after = r.state;
           }
-          playCommands(cmds);
+          const len = playTurnSounds(before, after, cmds);
+          // Back to a person after the bots: a small chime.
+          if (!isBotTurn(after) && after.status !== 'finished') playYourTurn(len + 0.4);
           persist(after);
           set({
             game: after,
@@ -301,7 +306,7 @@ export const useGameStore = create<Store>((set, get) => {
         const list = next ? [...rest, next] : rest;
         // Refuse a notch that cannot be paid (the arrow is red then anyway).
         if (next && (!cur || cur.direction === direction) && applyPreviews(game, list).error) return;
-        playTicks(1);
+        playTicks(1, 0, mechanism);
         set({ previews: list, error: null, selectedWorkerId: null, pendingChoice: null });
         return;
       }
@@ -310,6 +315,7 @@ export const useGameStore = create<Store>((set, get) => {
       if (!preview || preview.mechanism !== mechanism) next = { mechanism, direction, notches: 1 };
       else if (preview.direction === direction) next = { ...preview, notches: Math.min(max, preview.notches + 1) };
       else next = preview.notches > 1 ? { ...preview, notches: preview.notches - 1 } : null;
+      if (next !== preview && (next?.notches ?? 0) !== (preview?.notches ?? -1)) playTicks(1, 0, mechanism);
       set({ preview: next, error: null, selectedWorkerId: null, pendingChoice: null });
     },
 

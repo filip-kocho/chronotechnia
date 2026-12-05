@@ -50,6 +50,7 @@ import { EXCHANGES } from "../../game/engine/TurnEngine";
 import { TileSymbols, TileGainSvg } from "../cards/EnhancementTile";
 import { enhancementText } from "../cards/cardText";
 import { plainText } from "../ui/IconText";
+import { Blueprint, Hourglass, OrnateCorners, OrnateRule, Skyline } from "../ui/Ornate";
 import { FutureDial } from "./FutureDial";
 import { useWheelArrows } from "./useWheelArrows";
 import { Wheel } from "./Wheel";
@@ -164,11 +165,13 @@ export function PlayerBoard({
 
   return (
     <section
-      className="lab-frame flex flex-col gap-3 rounded-2xl p-3"
+      className="lab-frame ornate-lab relative flex flex-col gap-3 rounded-2xl px-5 pb-0 pt-4"
       style={{ ["--player" as string]: player.color }}
       aria-label={`${player.name}'s Personal Laboratory`}
     >
-      <header className="lab-header flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Blueprint />
+      <OrnateCorners size={92} />
+      <header className="lab-header flex flex-wrap items-center gap-x-3 gap-y-1 pl-8 pr-8">
         <span
           className="player-seal h-4 w-4 rounded-full"
           style={{ background: player.color }}
@@ -179,12 +182,13 @@ export function PlayerBoard({
         >
           {player.name.toUpperCase()}
         </h2>
+        <OrnateRule className="min-w-8 flex-1" />
         {interactive ? (
           <ol
-            className="ml-auto flex items-center gap-1"
+            className="flex items-center gap-1.5"
             aria-label={`Turn ${game.turnNumber}, phase ${phase}`}
           >
-            <li className="mr-1 font-mono text-xs text-slate-400">
+            <li className="brass-badge mr-1 font-display text-sm font-bold text-brass-100">
               #{game.turnNumber}
             </li>
             {(
@@ -201,7 +205,7 @@ export function PlayerBoard({
                 <li
                   key={p}
                   title={t}
-                  className={`rounded-full p-1 ${on ? "bg-brass-500/30 text-brass-100" : "text-slate-600"}`}
+                  className={`phase-pip ${on ? "phase-pip-on" : ""}`}
                 >
                   <Icon size={14} />
                 </li>
@@ -217,35 +221,36 @@ export function PlayerBoard({
         )}
       </header>
 
-      <div className="flex flex-wrap gap-1.5" aria-label="Inventory">
+      <div className="flex flex-wrap justify-center gap-1.5" aria-label="Inventory">
         {PILE_KEYS.map((k) => (
           <span
             key={k}
             title={RESOURCE_LABEL[k]}
             className={`chip ${k === "tf" ? "chip-tf" : ""}`}
           >
-            <ResourceIcon kind={k} size={15} />
+            <ResourceIcon kind={k} size={17} />
             {/* Keyed on the value so the pop animation replays whenever it changes. */}
-            <span key={player.inventory[k]} className="value-pop font-mono">
+            <span key={player.inventory[k]} className="value-pop chip-num">
               {player.inventory[k]}
             </span>
           </span>
         ))}
         <span className="chip" title="Legacy Points">
-          <LegacyIcon size={15} />
-          <span className="font-mono">{player.legacyPoints}</span>
+          <LegacyIcon size={17} />
+          <span className="chip-num">{player.legacyPoints}</span>
         </span>
         <span
           className="chip"
           title={`Workforce ${mine.length}/${game.config.maxWorkersTotal}`}
         >
-          <Users size={14} className="text-brass-200" />
-          <span className="font-mono">{mine.length}</span>
+          <Users size={16} className="text-brass-200" />
+          <span className="chip-num">{mine.length}</span>
         </span>
       </div>
 
       {/* ── Mechanisms ─────────────────────────────────────────── */}
-      <div className="relative grid grid-cols-2 gap-1">
+      <div className="relative grid grid-cols-2 gap-x-4 gap-y-1">
+        <Hourglass className="hourglass pointer-events-none absolute left-1/2 top-[66%] z-0 h-[30%] -translate-x-1/2" />
         <ExplorerSpot game={display} playerIndex={playerIndex} lab={lab} />
         <figure
           className="flex flex-col items-center"
@@ -354,38 +359,41 @@ export function PlayerBoard({
         )}
         <div className="flex flex-col gap-2">
           {interactive && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {game.config.recalibrate && recalOptions.length > 0 ? (
                 // RD-63: one button — Recalibrate while possible…
                 <button
-                  className={`btn-icon h-9 w-9 ${recalOpen ? "btn-sm-on" : ""}`}
+                  className={`tile-btn ${recalOpen ? "tile-btn-on" : ""}`}
                   onClick={() => setRecalOpen((o) => !o)}
                   title="Recalibrate instead of turning a wheel: bring a worker of the selected Gate column or profession home (+1 TF on that wheel sector)"
                   aria-label="Recalibrate"
                   aria-pressed={recalOpen}
                 >
-                  <RefreshCcwDot size={18} />
+                  <RefreshCcwDot size={20} />
+                  <span>Recalibrate</span>
                 </button>
               ) : (
                 // …and Pass only when no Recalibrate is possible.
                 <button
-                  className="btn-icon h-9 w-9"
+                  className="tile-btn"
                   disabled={!passEnabled}
                   onClick={commitPass}
                   title={passTitle}
                   aria-label="Pass"
                 >
-                  <Ban size={18} />
+                  <Ban size={20} />
+                  <span>Pass</span>
                 </button>
               )}
               <button
-                className="btn-icon h-9 w-9"
+                className="tile-btn"
                 disabled={!resetEnabled}
                 onClick={() => (hasPreview ? clearPreview() : undo())}
                 title={hasPreview ? "Reset the wheels to the start of your turn" : "Undo"}
                 aria-label={hasPreview ? "Reset preview" : "Undo"}
               >
-                <Undo2 size={18} />
+                <Undo2 size={20} />
+                <span>{hasPreview ? "Reset" : "Undo"}</span>
               </button>
               {check?.plan && (
                 <span
@@ -426,7 +434,7 @@ export function PlayerBoard({
             </p>
           )}
           {interactive && phase === "rotate" && !preview && (
-            <p className="text-[11px] text-slate-400">
+            <p className="hint-plate text-[11px] text-slate-300">
               {game.config.freeRotation
                 ? canPlace || recalOptions.length
                   ? "Turn any wheels you can pay for (optional), then click where a worker goes — or Recalibrate (↺). Exchanges are free at any time."
@@ -480,7 +488,7 @@ export function PlayerBoard({
       {interactive && phase === "decide" && <DecisionPanel game={game} />}
 
       {/* ── Return tracks and entrance ─────────────────────────── */}
-      <div className="grid grid-cols-5 gap-1.5">
+      <div className="grid grid-cols-5 gap-2">
         {PROFESSIONS.map((p) => (
           <ReturnTrack
             key={p}
@@ -514,7 +522,8 @@ export function PlayerBoard({
         </div>
       )}
 
-      <div className="border-t border-white/10 pt-3">
+      <Skyline className="skyline -mx-5 mt-1 block h-[92px] w-[calc(100%+2.5rem)]" seed={playerIndex + 3} />
+      <div className="lab-assets -mx-5 px-5 pb-4 pt-3">
         <AssetsPanel
           game={display}
           playerIndex={playerIndex}
@@ -549,19 +558,22 @@ function ReturnTrack({
   const reward = PROFESSION_RETURN_REWARD[profession];
   return (
     <div
-      className="track-col rounded-lg border p-1"
-      style={{ borderColor: `${PROFESSION_COLOR[profession]}66`, ["--prof" as string]: PROFESSION_COLOR[profession] }}
+      className="track-col rounded-lg p-1.5"
+      style={{ ["--prof" as string]: PROFESSION_COLOR[profession] }}
     >
       <div
-        className="mb-1 flex items-center justify-center gap-1"
-        title={`${PROFESSION_LABEL[profession]}: ${owned}/${cap}`}
+        className="mb-1.5 flex flex-col items-center leading-none"
+        title={`${PROFESSION_LABEL[profession]}: ${owned}/${cap} workers`}
       >
-        <Icon size={16} color={PROFESSION_COLOR[profession]} />
-        <span className="font-mono text-[10px] text-slate-500">
-          {owned}/{cap}
+        <Icon size={24} color={PROFESSION_COLOR[profession]} className="track-icon" />
+        <span className="mt-1 font-display text-[11px] font-bold tracking-wide" style={{ color: PROFESSION_COLOR[profession] }}>
+          {PROFESSION_LABEL[profession]}
+        </span>
+        <span className="mt-0.5 text-[7.5px] uppercase tracking-[0.18em] text-slate-400">
+          Return · {owned}/{cap}
         </span>
       </div>
-      <ol className="flex flex-col gap-0.5">
+      <ol className="flex flex-col gap-1">
         {[0, 1, 2, 3, 4].map((spot) => {
           const w = workers.find(
             (x) => x.location.zone === "lab-return" && x.location.spot === spot,
@@ -569,7 +581,7 @@ function ReturnTrack({
           return (
             <li
               key={spot}
-              className="track-slot flex h-7 items-center justify-between rounded-md px-1"
+              className="track-slot flex h-8 items-center justify-between rounded-md px-1"
               title={
                 reward === "removeTf"
                   ? `Spot ${spot + 1}: remove ${spot + 1} TF`
@@ -673,7 +685,7 @@ function ExplorerSpot({
   return (
     <button
       type="button"
-      className={`absolute left-1/2 top-[58%] z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full p-1 ${
+      className={`absolute left-1/2 top-[50%] z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full p-1 ${
         ready ? "hand-blink cursor-pointer" : "cursor-default"
       }`}
       onClick={() =>
@@ -803,18 +815,18 @@ function ExchangePanel({
   const inv = game.players[game.currentPlayer]!.inventory;
   return (
     <div
-      className="flex flex-col gap-1 rounded-lg border border-white/10 bg-black/25 p-1.5 text-[11px]"
+      className="exchange-plate flex flex-col items-center gap-1.5 p-2 text-[12px]"
       role="group"
       aria-label="Free exchanges"
     >
-      <span className="text-[10px] uppercase tracking-widest text-slate-400">
-        Exchange
+      <span className="flex items-center gap-2 font-display text-[12px] font-bold uppercase tracking-[0.25em] text-brass-100">
+        <span className="text-brass-300">⚙</span>Exchange<span className="text-brass-300">⚙</span>
       </span>
-      <div className="grid grid-cols-2 gap-1">
+      <div className="grid grid-cols-2 gap-1.5">
         {EXCHANGES.map((x) => (
           <button
             key={`${x.give}-${x.get}`}
-            className="btn-sm h-7 gap-1 px-2 disabled:opacity-40"
+            className="exchange-btn h-8 gap-1 px-2.5 disabled:opacity-40"
             disabled={inv[x.give] < x.pay}
             onClick={() => onExchange(x.give, x.get)}
             title={`Pay ${x.pay} ${RESOURCE_LABEL[x.give]} for 1 ${RESOURCE_LABEL[x.get]}`}

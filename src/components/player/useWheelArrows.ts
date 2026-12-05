@@ -20,16 +20,20 @@ const COST_KIND: Record<Mechanism, Record<Direction, PileKey>> = {
 };
 const MECH_NAME: Record<Mechanism, string> = { gate: 'Gate wheel', profession: 'Profession wheel', future: 'Future ring' };
 
-/** Rotation-arrow controls for the active player's mechanisms (undefined when not interactive). */
+/**
+ * Rotation-arrow controls for a player's mechanisms. When the board is not interactive (a bot's turn, another
+ * player's board) the arrows stay drawn — greyed and unclickable — so the wheels always show their costs.
+ */
 export function useWheelArrows(game: GameState, interactive: boolean) {
   const { preview, previews, nudge } = useGameStore();
   // RD-78: the state after the previewed turns of all wheels (to know whether one more notch can be paid).
   const after = game.config.freeRotation && previews.length ? applyPreviews(game, previews).state : game;
   const canRotate = interactive && game.turn.phase === 'rotate';
   return (mech: Mechanism): { cw: ArrowControl; ccw: ArrowControl } | undefined => {
-    if (!interactive) return undefined;
     const make = (dir: Direction): ArrowControl => {
-      const mine = game.config.freeRotation ? previews.find((p) => p.mechanism === mech) : preview?.mechanism === mech ? preview : null;
+      const mine = !interactive
+        ? null
+        : game.config.freeRotation ? previews.find((p) => p.mechanism === mech) : preview?.mechanism === mech ? preview : null;
       const pending = mine && mine.direction === dir ? mine.notches : 0;
       const takesBack = !!mine && mine.direction !== dir; // the opposite arrow removes a previewed notch
       const natural = NATURAL_DIRECTION[mech] === dir;

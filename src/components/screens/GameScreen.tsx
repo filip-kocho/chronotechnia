@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Bot, Bug, Download, Eye, EyeOff, History, Home, Library, Upload, Volume2, VolumeX } from 'lucide-react';
-import { isMuted, playCoin, setMuted } from '../ui/sound';
+import { BookOpen, Bot, Bug, Download, Eye, EyeOff, History, Home, Library, Upload } from 'lucide-react';
+import { AudioToggles } from '../ui/AudioToggles';
+import { Blueprint, Cartouche, OrnateCorners, Skyline } from '../ui/Ornate';
 import { GameOverPanel } from '../ui/GameOverPanel';
 import { HandoffOverlay } from '../ui/HandoffOverlay';
 import { Toasts } from '../ui/Toasts';
@@ -60,12 +61,6 @@ export function GameScreen({ game }: { game: GameState }) {
   }, []);
   const [viewOverride, setViewOverride] = useState<{ turn: number; player: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [muted, setMutedState] = useState(isMuted);
-  const toggleSound = () => {
-    setMuted(!muted);
-    setMutedState(!muted);
-    if (muted) playCoin();
-  };
   const viewing = viewOverride && viewOverride.turn === game.turnNumber ? viewOverride.player : game.currentPlayer;
 
   const display = useMemo(() => displayState(game, preview, previews), [game, preview, previews]);
@@ -159,15 +154,7 @@ export function GameScreen({ game }: { game: GameState }) {
           >
             {privacy ? <EyeOff size={15} /> : <Eye size={15} />}
           </button>
-          <button
-            className={`btn-icon ${muted ? '' : 'btn-sm-on'}`}
-            onClick={toggleSound}
-            aria-pressed={!muted}
-            title={muted ? 'Table sounds: off' : 'Table sounds: on'}
-            aria-label="Table sounds"
-          >
-            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-          </button>
+          <AudioToggles />
           <button className="btn-icon" onClick={() => openRules('game')} title="Rules" aria-label="Rules">
             <BookOpen size={15} />
           </button>
@@ -207,8 +194,15 @@ export function GameScreen({ game }: { game: GameState }) {
         <main className="flex min-w-0 flex-col gap-5">
           {/* Live: `display` includes the active player's rotation preview. */}
           <Scoreboard game={display} viewing={viewing} onView={(p) => setViewOverride({ turn: game.turnNumber, player: p })} />
-          <div className="board-stage mx-auto aspect-square w-full max-w-[880px]">
-            <MainBoard game={display} ui={ui} />
+          {/* Designer request 2026-12-04: the main board framed like the Laboratory — brass, blueprints, a title plate, the city. */}
+          <div className="board-stage ornate-board mx-auto flex w-full max-w-[880px] flex-col items-center">
+            <Blueprint variant="board" />
+            <OrnateCorners size={112} />
+            <Cartouche title="The Map of Time" subtitle="Past · Present · Future" className="relative z-10 mb-1" />
+            <div className="aspect-square w-full">
+              <MainBoard game={display} ui={ui} />
+            </div>
+            <Skyline className="board-skyline relative z-[1] block h-[110px] w-[calc(100%+4.8%)]" seed={11} />
           </div>
           <AchievementsPanel game={game} />
           <ActionLog game={game} />

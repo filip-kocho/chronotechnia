@@ -1,4 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
+import { AudioToggles } from './components/ui/AudioToggles';
+import { initMusic } from './components/ui/music';
 import { useGameStore } from './game/state/gameStore';
 import { GameScreen } from './components/screens/GameScreen';
 import { MenuScreen } from './components/screens/MenuScreen';
@@ -18,6 +20,7 @@ function Loading() {
 export default function App() {
   const screen = useGameStore((s) => s.screen);
   const game = useGameStore((s) => s.game);
+  useEffect(() => initMusic(), []);
   const content = (() => {
     if (screen === 'setup') return <SetupScreen />;
     if (screen === 'rules') return <RulesScreen />;
@@ -30,6 +33,8 @@ export default function App() {
   return (
     <>
       <Backdrop />
+      {/* The game screen has these in its header; elsewhere they sit in the corner. */}
+      {screen !== 'game' && <AudioToggles className="fixed right-4 top-4 z-50" />}
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>

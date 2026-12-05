@@ -759,7 +759,7 @@ button.card-frame:hover:not(:disabled) {
   pointer-events: none;
   background: linear-gradient(125deg, rgba(255, 236, 200, 0.07), transparent 35%, transparent 70%, rgba(255, 236, 200, 0.03));
 }
-.board-stage > svg {
+.board-stage > svg:not(.absolute) {
   position: relative;
   z-index: 1;
 }
@@ -809,7 +809,7 @@ button.card-frame:hover:not(:disabled) {
     0 6px 1px #120d07,
     0 26px 40px -14px rgba(0, 0, 0, 0.9);
 }
-.lab-frame > * {
+.lab-frame > :not(.absolute) {
   position: relative;
 }
 
@@ -846,4 +846,307 @@ button.card-frame:hover:not(:disabled) {
     0 1px 0 #3d3220,
     0 3px 0 #1a130b,
     0 20px 34px -16px rgba(0, 0, 0, 0.9);
+}
+
+/* Designer request 2026-12-04: a struck-through note when the music is off. */
+.audio-off-slash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 1.5px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+/* ───── Ornate boards (designer request 2026-12-04, reference picture): engraved brass, blueprints, cartouches ───── */
+.ornate-lab {
+  overflow: visible;
+  background:
+    radial-gradient(ellipse at 50% -5%, color-mix(in srgb, var(--player, #b08d3c) 18%, transparent), transparent 45%),
+    radial-gradient(ellipse at 50% 38%, rgba(93, 72, 170, 0.22), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(156, 192, 255, 0.04) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(156, 192, 255, 0.04) 0 1px, transparent 1px 28px),
+    linear-gradient(180deg, #17204a 0%, #121a3c 45%, #0d1230 100%);
+  border: 3px solid transparent;
+  border-image: linear-gradient(160deg, #fff1c4, #b98f3d 20%, #6e5420 40%, #e9cf8a 60%, #8a6a26 80%, #fff1c4) 1;
+  box-shadow:
+    inset 0 0 0 3px #0a0d18,
+    inset 0 0 0 4.5px rgba(233, 207, 138, 0.55),
+    inset 0 0 0 8px #0a0d18,
+    inset 0 0 0 9px rgba(233, 207, 138, 0.2),
+    inset 0 0 60px rgba(0, 0, 0, 0.5),
+    0 1px 0 #5c4a2c,
+    0 3px 0 #2a2014,
+    0 5px 0 #1a130b,
+    0 6px 1px #120d07,
+    0 26px 40px -14px rgba(0, 0, 0, 0.9);
+}
+.ornate-lab::before,
+.ornate-lab::after {
+  display: none;
+}
+.ornate-lab > .lab-header {
+  border-image: none;
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+.ornate-lab .player-name {
+  font-size: 1.6rem;
+  background: linear-gradient(180deg, #fff6da 0%, #f0d38a 45%, #b98f3d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.8));
+  text-shadow: none;
+}
+.ornate-lab .player-seal {
+  width: 1.6rem;
+  height: 1.6rem;
+  box-shadow:
+    inset 0 -3px 6px rgba(0, 0, 0, 0.5),
+    inset 0 3px 4px rgba(255, 255, 255, 0.35),
+    0 0 0 2px #0a0d18,
+    0 0 0 4px #c9a24e,
+    0 0 0 5px #5a4214,
+    0 0 14px var(--player);
+}
+.ornate-rule {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #d9b866;
+  font-size: 9px;
+}
+.ornate-rule > span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d9b866 30%, #d9b866 70%, transparent);
+}
+.brass-badge {
+  padding: 1px 10px;
+  border-radius: 6px;
+  border: 1.5px solid #c9a24e;
+  background: linear-gradient(180deg, #1b2443, #0a0f20);
+  box-shadow: inset 0 0 0 2px #0a0d18, inset 0 0 0 3px rgba(233, 207, 138, 0.3), 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.phase-pip {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  color: #59617c;
+  border: 1px solid rgba(217, 184, 102, 0.25);
+  background: rgba(0, 0, 0, 0.3);
+}
+.phase-pip-on {
+  color: #fff1c4;
+  border-color: #e9cf8a;
+  background: radial-gradient(circle at 40% 30%, #6e5420, #2a1f0a);
+  box-shadow: 0 0 10px rgba(243, 210, 122, 0.45);
+}
+
+/* Resource capsules: brass-rimmed enamel. */
+.ornate-lab .chip {
+  padding: 3px 12px 3px 9px;
+  gap: 8px;
+  border: 1.5px solid #b98f3d;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #1b2443, #090d1c);
+  box-shadow:
+    inset 0 0 0 2px #0a0d18,
+    inset 0 0 0 3px rgba(233, 207, 138, 0.28),
+    inset 0 6px 8px -6px rgba(255, 255, 255, 0.25),
+    0 3px 6px -2px rgba(0, 0, 0, 0.8);
+}
+.ornate-lab .chip-tf {
+  border-color: #e0605a;
+  background: linear-gradient(180deg, #7a1d1d, #2c0707);
+}
+.chip-num {
+  font-family: var(--font-display, Cinzel, serif);
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: #fbf3dd;
+  text-shadow: 0 1px 0 #000;
+}
+
+/* Title plates. */
+.cartouche {
+  min-width: 9.5rem;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.7));
+}
+.cartouche::before,
+.cartouche::after {
+  content: '◆';
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  font-size: 8px;
+  color: #e9cf8a;
+}
+.cartouche::before {
+  left: -10px;
+}
+.cartouche::after {
+  right: -10px;
+}
+
+/* Hourglass between the wheels. */
+.hourglass {
+  filter: drop-shadow(0 0 12px rgba(180, 140, 255, 0.45));
+}
+.hourglass-fall {
+  animation: hourglass-fall 1.2s linear infinite;
+}
+@keyframes hourglass-fall {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+.hourglass-swirl {
+  stroke-dasharray: 120 60;
+  animation: hourglass-swirl 6s linear infinite;
+}
+@keyframes hourglass-swirl {
+  to {
+    stroke-dashoffset: -180;
+  }
+}
+.ornate-gear {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 60s linear infinite;
+}
+.ornate-gear-rev {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 30s linear infinite reverse;
+}
+
+/* Action tiles: Recalibrate / Pass / Undo. */
+.tile-btn {
+  display: inline-flex;
+  min-width: 4.4rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 10px 5px;
+  border-radius: 6px;
+  border: 1.5px solid #b98f3d;
+  background: linear-gradient(180deg, #1d2748, #0b1022);
+  box-shadow: inset 0 0 0 2px #0a0d18, inset 0 0 0 3px rgba(233, 207, 138, 0.25), 0 4px 8px -3px rgba(0, 0, 0, 0.8);
+  color: #fbf3dd;
+  font-family: var(--font-display, Cinzel, serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: filter 0.15s, transform 0.15s;
+}
+.tile-btn:hover:not(:disabled) {
+  filter: brightness(1.2);
+  transform: translateY(-1px);
+}
+.tile-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.tile-btn-on {
+  border-color: #6ff2e0;
+  box-shadow: inset 0 0 0 2px #0a0d18, 0 0 12px rgba(111, 242, 224, 0.4);
+}
+.hint-plate {
+  padding: 6px 10px;
+  border: 1px solid rgba(217, 184, 102, 0.45);
+  border-radius: 6px;
+  background: rgba(8, 11, 24, 0.65);
+  box-shadow: inset 0 0 0 2px #0a0d18, inset 0 0 0 3px rgba(217, 184, 102, 0.15);
+  line-height: 1.45;
+}
+
+/* The Exchange plate. */
+.exchange-plate {
+  border: 2px solid #b98f3d;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1b2443, #0a0f20);
+  box-shadow:
+    inset 0 0 0 3px #0a0d18,
+    inset 0 0 0 4px rgba(233, 207, 138, 0.35),
+    0 6px 12px -4px rgba(0, 0, 0, 0.8);
+}
+.exchange-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid rgba(217, 184, 102, 0.45);
+  background: linear-gradient(180deg, #141b36, #080b18);
+  color: #fbf3dd;
+  font-family: var(--font-display, Cinzel, serif);
+  font-weight: 700;
+}
+.exchange-btn:hover:not(:disabled) {
+  border-color: #f3d27a;
+  box-shadow: 0 0 8px rgba(243, 210, 122, 0.35);
+}
+
+/* Return-track columns: a tinted plate per profession, as on the reference. */
+.ornate-lab .track-col {
+  border: 1.5px solid color-mix(in srgb, var(--prof) 65%, #6e5420);
+  border-radius: 10px 10px 6px 6px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--prof) 38%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--prof) 22%, #0d1230), #0a0d1c 85%);
+  box-shadow:
+    inset 0 0 0 2px #0a0d18,
+    inset 0 0 0 3px color-mix(in srgb, var(--prof) 25%, transparent),
+    0 6px 14px -6px rgba(0, 0, 0, 0.9);
+}
+.track-icon {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--prof) 70%, transparent));
+}
+.ornate-lab .track-slot {
+  border: 1px solid color-mix(in srgb, var(--prof) 35%, rgba(217, 184, 102, 0.3));
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.03));
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
+}
+
+/* The city along the bottom edge, then the cards area. */
+.skyline {
+  border-top: 1px solid rgba(217, 184, 102, 0.35);
+}
+.lab-assets {
+  background: linear-gradient(180deg, #0b0f22, #0d1228);
+  border-top: 2px solid #8a6a26;
+  box-shadow: inset 0 1px 0 rgba(233, 207, 138, 0.35);
+}
+
+/* The main board in the same dress as the Laboratory. */
+.ornate-board {
+  padding: 2.4% 2.4% 0;
+  overflow: visible;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(93, 72, 170, 0.28), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(156, 192, 255, 0.035) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(90deg, rgba(156, 192, 255, 0.035) 0 1px, transparent 1px 32px),
+    linear-gradient(180deg, #17204a 0%, #121a3c 50%, #0d1230 100%);
+  border: 3px solid transparent;
+  border-image: linear-gradient(160deg, #fff1c4, #b98f3d 20%, #6e5420 40%, #e9cf8a 60%, #8a6a26 80%, #fff1c4) 1;
+  border-radius: 0;
+}
+.ornate-board::before {
+  display: none;
+}
+.ornate-board::after {
+  border-radius: 0;
+}
+.board-skyline {
+  margin-top: -2%;
+  margin-bottom: 0;
+  border-top: none;
 }
