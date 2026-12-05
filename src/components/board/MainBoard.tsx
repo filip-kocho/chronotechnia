@@ -16,6 +16,9 @@ import type { PileKey } from '../../game/types/resources';
 import type { RuleConfig } from '../../game/rules/config';
 import { OriginPortal } from './OriginPortal';
 import { WorkerPiece } from './WorkerPiece';
+import { hideSpotCard, showSpotCard, type SpotInfo } from './SpotHoverCard';
+import { BasinFigure, SectorArt, figureInBasin } from './SectorArt';
+import { gearPath } from './gear';
 
 export interface BoardInteraction {
   /** Board spaces the selected worker (or any worker) may legally move to. */
@@ -45,6 +48,13 @@ const RINGS: Record<Timeline, RingStyle> = {
   past: { r0: 330, r1: 448, label: 429, spaces: 377, fills: ['#3a2c1e', '#33271b'], stroke: '#a67c3d', labelColor: '#e7c486' },
   present: { r0: 222, r1: 322, label: 304, spaces: 261, fills: ['#1d3140', '#192b38'], stroke: '#5f93b5', labelColor: '#a9d3ef' },
   future: { r0: 112, r1: 214, label: 197, spaces: 152, fills: ['#2b2145', '#251c3c'], stroke: '#8f72d6', labelColor: '#cdbcff' },
+};
+
+/** Gear teeth on each ring's outer edge: height reaches the next band; ~18 board units per tooth. */
+const GEAR: Record<Timeline, { teeth: number; h: number }> = {
+  past: { teeth: 156, h: 6 },
+  present: { teeth: 112, h: 7 },
+  future: { teeth: 76, h: 7 },
 };
 
 const TIMELINE_NAME: Record<Timeline, string> = { past: 'PAST', present: 'PRESENT', future: 'FUTURE' };
@@ -117,13 +127,13 @@ export const MainBoard = memo(function MainBoard({ game, ui }: { game: GameState
         })}
       </g>
 
-      {(['past', 'present', 'future'] as const).map((tl) => (
-        <Ring key={tl} timeline={tl} game={game} ui={ui} workersBySpace={workersBySpace} />
-      ))}
-      {/* Brass gear tracks in the gaps between the rings (designer request 2026-12-04). */}
+      {/* Brass gear tracks in the gaps between the rings (designer request 2026-12-04); the rings' teeth run in them. */}
       <GearTrack r={218} width={8} />
       <GearTrack r={326} width={8} />
       <GearTrack r={451} width={5} />
+      {(['past', 'present', 'future'] as const).map((tl) => (
+        <Ring key={tl} timeline={tl} game={game} ui={ui} workersBySpace={workersBySpace} />
+      ))}
       <GearTrack r={109} width={5} />
 
       {/* Fixed Gate-boundary guides, above the rings so alignment is always readable. */}
@@ -203,6 +213,8 @@ function Ring({
 
   return (
     <g style={{ transform: `rotate(${rotation}deg)`, transition: RING_TRANSITION }} data-ring={timeline}>
+      {/* Designer request 2026-12-05: every ring is a gear — brass teeth on its outer edge turn with it. */}
+      <path d={gearPath(st.r1 - 2, st.r1 + GEAR[timeline].h, GEAR[timeline].teeth, st.r1 - 4)} fill="url(#brass)" fillRule="evenodd" stroke="#2a1f08" strokeWidth={0.8} pointerEvents="none" />
       {segments.map((seg, i) => {
         const a0 = seg.startDeg;
         const a1 = seg.startDeg + seg.widthDeg;
@@ -242,6 +254,9 @@ ${action.summary}`}</title>
       <LatheGrain r0={st.r0} r1={st.r1} tint={st.labelColor} />
       {/* Light and shade across the ring's width: it reads as a raised, turned band of material. */}
       <circle r={(st.r0 + st.r1) / 2} fill="none" strokeWidth={st.r1 - st.r0} stroke={`url(#bevel-${timeline})`} pointerEvents="none" />
+      {segments.map((seg) => (
+        <SectorArt key={`art-${seg.id}`} seg={seg} r={st.spaces} r0={st.r0} labelR={st.label} color={st.labelColor} />
+      ))}
       {segments.map((seg) => (
         <SegmentDivider key={`div-${seg.id}`} r0={st.r0} r1={st.r1} a={seg.startDeg} />
       ))}
@@ -504,15 +519,27 @@ function spotExtras(space: WorkerSpaceDef, config: RuleConfig): Extra[] {
 function SpotExtras({ space, r, config }: { space: WorkerSpaceDef; r: number; config: RuleConfig }) {
   const extras = spotExtras(space, config);
   if (!extras.length) return null;
-  const step = extras.length > 4 ? 32 : 40;
+  // Designer 2026-12-05: far enough apart that the black backings do not touch.
+  const step = extras.length > 3 ? 56 : 68;
   return (
     <g pointerEvents="none">
       {extras.map((e, k) => {
-        const p = polar(r, 45 + k * step);
+        const p = polar(r + 5, 40 + k * step);
         const Icon = e.icon;
         return (
           <g key={k} transform={`translate(${p.x} ${p.y})`}>
-            {/* dark halos keep icon and arrow readable over the rim */}
+            {/* black backing so icon and arrow read clearly over the rim and the board (designer 2026-12-05) */}
+            <rect
+              x={-11.5}
+              y={-9.5}
+              width={e.arrow !== false ? 29.5 : 19}
+              height={19}
+              rx={9.5}
+              fill="#000"
+              fillOpacity={0.88}
+              stroke="#5a4a2a"
+              strokeWidth={0.8}
+            />
             {e.kind ? (
               <>
                 <ResourceIcon kind={e.kind} size={14} x={-9} y={-7} color="#0b0f1c" strokeWidth={5} />
@@ -563,20 +590,27 @@ function Space({
   const effect = previewAction(game, space, spotSpecialization(space));
   // One grey for every spot; the line tells the kind: bold = preferred, normal = secondary, dashed = neutral.
   const ringColor = '#8a8f9c';
-  const tip = [
-    `${space.id}${space.discipline ? ` · ${PROJECT_DECK_OF[space.discipline]} Projects` : ''} — ${SEGMENT_BY_ID.get(space.segmentId)!.name}`,
-    effect,
-    space.preferred ? `Preferred: ${PROFESSION_LABEL[space.preferred]}` : null,
-    space.secondary ? `Secondary: ${PROFESSION_LABEL[space.secondary]}` : null,
-    !spec ? 'Any profession (neutral reward)' : 'Only the marked profession(s) may use this space',
-    space.tf ? `+${space.tf} Temporal Fracture when occupied` : null,
-    bonusText(space),
-    space.quickReturn ? 'Quick Origin: the worker returns to the Lab right away' : null,
-    space.takeBasin ? 'Hand spot: takes everything in this sector\'s basin' : null,
-    legal ? 'Legal destination — click to move' : null,
-  ]
-    .filter(Boolean)
-    .join('\n');
+  // Designer request 2026-12-05: a styled hover card (SpotHoverCard) instead of the slow browser tooltip.
+  const quickFuture = space.timeline === 'future' && space.value === 0;
+  const info: SpotInfo = {
+    title: `${SEGMENT_BY_ID.get(space.segmentId)!.name} · ${space.id}`,
+    effect: quickFuture
+      ? 'No Project drawn'
+      : `${effect.charAt(0).toUpperCase()}${effect.slice(1)}${space.discipline ? ` (${PROJECT_DECK_OF[space.discipline]} Projects)` : ''}`,
+    who: space.preferred
+      ? `${PROFESSION_LABEL[space.preferred]} only (best reward)`
+      : space.secondary
+        ? `${PROFESSION_LABEL[space.secondary]} only (second reward)`
+        : 'Any worker (neutral reward)',
+    extras: [
+      space.tf ? `+${space.tf} Temporal Fracture (TF)` : null,
+      bonusText(space),
+      space.quickReturn ? 'The worker returns to the Lab at once' : null,
+      space.takeBasin ? "Takes everything in this sector's basin" : null,
+    ].filter((x): x is string => !!x),
+    legal,
+  };
+  const tip = [info.title, info.effect, info.who, ...info.extras].join('\n');
 
   const onActivate = () => legal && ui.onSpace(space.id);
   // The bottom of every spot glyph faces the centre of the board (designer 2026-12-02).
@@ -584,7 +618,11 @@ function Space({
   const upright = { transform: `translate(${p.x}px, ${p.y}px) rotate(${facing}deg)`, transition: RING_TRANSITION };
 
   return (
-    <g>
+    <g
+      onPointerEnter={(e) => showSpotCard(info, e.clientX, e.clientY)}
+      onPointerMove={(e) => showSpotCard(info, e.clientX, e.clientY)}
+      onPointerLeave={hideSpotCard}
+    >
       <g style={upright}>
         <circle
           r={legal ? 23 : 20}
@@ -600,7 +638,7 @@ function Space({
           aria-label={legal ? `Move to ${space.id}` : undefined}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onActivate()}
         >
-          <title>{tip}</title>
+          <desc>{tip}</desc>
         </circle>
         {!legal && <circle r={16.5} fill="none" stroke="#ffffff" strokeOpacity={0.08} strokeWidth={1} pointerEvents="none" />}
         {!legal && <circle r={22.6} fill="none" stroke="url(#bezel)" strokeWidth={2} pointerEvents="none" />}
@@ -648,6 +686,7 @@ function OutpostBasin({ basin, r, game, segmentId }: { basin: { startDeg: number
     <g pointerEvents="none">
       <path d={annularSector(r - half, r + half, a0, a1)} fill="#8a5a2b" fillOpacity={0.5} stroke="#d9a86a" strokeWidth={2} strokeLinejoin="round" />
       <path d={annularSector(r - half + 6, r + half - 6, a0 + 1.5, a1 - 1.5)} fill="#5e3b1a" fillOpacity={0.55} stroke="#b9854d" strokeOpacity={0.6} strokeWidth={1} />
+      {figureInBasin({ id: segmentId }) && <BasinFigure id={segmentId} a={a0 + (a1 - a0) * 0.27} r={r} size={2 * half - 10} color="#f3d9a8" />}
       <title>{`${single ? 'Basin' : 'Outpost basin'}: ${keys.length ? keys.map((k) => `${pile[k]} ${k}`).join(', ') : 'empty'}`}</title>
       {keys.length === 0 ? (
         <g transform={`translate(${polar(r, mid).x} ${polar(r, mid).y}) rotate(${face(mid)})`}>

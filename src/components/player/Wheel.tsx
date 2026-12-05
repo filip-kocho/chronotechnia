@@ -4,7 +4,7 @@ import { PILE_KEYS, type DepositSlot } from '../../game/types/resources';
 import { annularSector } from '../../game/utils/geometry';
 import { RESOURCE_LABEL, ResourceIcon } from '../ui/icons';
 import { RotationArrow, type ArrowControl } from './RotationArrow';
-import { WheelArtDefs, WheelBezel, WheelHub } from './WheelArt';
+import { WheelArtDefs, WheelBezel, WheelHub, WheelTeeth } from './WheelArt';
 
 const TRANSITION = 'transform 900ms cubic-bezier(0.45, 0.05, 0.2, 1)';
 
@@ -52,6 +52,7 @@ export function Wheel({
       <WheelBezel id={id} notches={sectorCount} />
 
       <g style={{ transform: `rotate(${discDeg}deg)`, transition: TRANSITION }}>
+        <WheelTeeth id={id} />
         {sectors.map((slot, i) => {
           const a = i * notch;
           const sel = i === selectedSector;

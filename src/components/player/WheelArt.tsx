@@ -4,6 +4,7 @@
  * Profession wheels and the Future dial. Every id is prefixed so several wheels can sit on one page.
  */
 import { polar } from '../../game/utils/geometry';
+import { gearPath } from '../board/gear';
 
 export function WheelArtDefs({ id, accent }: { id: string; accent: string }) {
   return (
@@ -45,6 +46,20 @@ export function WheelArtDefs({ id, accent }: { id: string; accent: string }) {
         <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#000" floodOpacity="0.7" />
       </filter>
     </>
+  );
+}
+
+/** Designer request 2026-12-05: the wheel is a gear — brass teeth around the bezel, turning with the disc. */
+export function WheelTeeth({ id, teeth = 40 }: { id: string; teeth?: number }) {
+  return (
+    <path
+      d={gearPath(130, 139, teeth, 129.5)}
+      fill={`url(#${id}-brass)`}
+      fillRule="evenodd"
+      stroke="#2a1f08"
+      strokeWidth={0.9}
+      pointerEvents="none"
+    />
   );
 }
 

@@ -207,6 +207,12 @@ export function GameScreen({ game }: { game: GameState }) {
             <div className="aspect-square w-full">
               <MainBoard game={display} ui={ui} />
             </div>
+            {/* Designer request 2026-12-05: a one-line key to the board's notation. */}
+            <p className="board-key relative z-[2] mt-1 px-4 text-center text-[12px] leading-snug text-[#cdbf9a]">
+              <b className="text-[#e7c486]">(3/2/1→1)</b> draw 3 / 2 / 1 on the preferred / secondary / neutral spot, keep 1 ·{' '}
+              <b className="text-[#e7c486]">0</b> no action on that spot · <span className="text-[#4cd17a]">▲</span> gain ·{' '}
+              <span className="text-[#ef5350]">▼</span> pay · rest the pointer on a spot for details
+            </p>
             <Skyline className="board-skyline relative z-[1] block h-[110px] w-[calc(100%+4.8%)]" seed={11} />
           </div>
           <AchievementsPanel game={game} claimable={claimable} />

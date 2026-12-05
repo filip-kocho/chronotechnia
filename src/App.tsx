@@ -7,6 +7,7 @@ import { GameScreen } from './components/screens/GameScreen';
 import { MenuScreen } from './components/screens/MenuScreen';
 import { SetupScreen } from './components/screens/SetupScreen';
 import { Backdrop } from './components/ui/Backdrop';
+import { SpotHoverCard } from './components/board/SpotHoverCard';
 
 // Secondary screens are code-split so the game itself loads faster (Phase 6 performance).
 const RulesScreen = lazy(() => import('./components/screens/RulesScreen').then((m) => ({ default: m.RulesScreen })));
@@ -46,6 +47,7 @@ export default function App() {
       <div id="main-content">
         <Suspense fallback={<Loading />}>{content}</Suspense>
       </div>
+      <SpotHoverCard />
     </>
   );
 }

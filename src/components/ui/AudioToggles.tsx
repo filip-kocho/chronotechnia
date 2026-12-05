@@ -1,12 +1,21 @@
 import { Music, Volume2, VolumeX } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { isMusicOn, setMusicOn } from './music';
-import { isMuted, playCoin, setMuted } from './sound';
+import { AUDIO_CHANGE_EVENT, isMuted, playCoin, setMuted } from './sound';
 
 /** Designer request 2026-12-04: one button for the ambient music, one for the table sounds. */
 export function AudioToggles({ className = '' }: { className?: string }) {
   const [music, setMusic] = useState(isMusicOn);
   const [muted, setMutedState] = useState(isMuted);
+  // Another set of these buttons may change the setting: follow it.
+  useEffect(() => {
+    const sync = () => {
+      setMusic(isMusicOn());
+      setMutedState(isMuted());
+    };
+    window.addEventListener(AUDIO_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(AUDIO_CHANGE_EVENT, sync);
+  }, []);
   return (
     <div className={`flex items-center gap-2 ${className}`} role="group" aria-label="Audio">
       <button

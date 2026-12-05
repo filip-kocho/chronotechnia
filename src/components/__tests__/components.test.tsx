@@ -116,7 +116,7 @@ describe('MainBoard', () => {
     const { container } = render(<MainBoard game={game} ui={ui} />);
     expect(container.querySelectorAll('circle[r="20"], circle[r="23"]').length).toBe(44); // RD-98: 20 Past + 16 Present + 8 Future
     // RD-52: each spot's tooltip names its action and what it gives.
-    expect(container.innerHTML).toContain('P3.1 — Material Recovery');
+    expect(container.innerHTML).toContain('Material Recovery · P3.1');
     expect(container.innerHTML).toContain('+4 materials');
     // The action and its reward range are drawn on the sector label.
     const text = (container.textContent ?? '').replace(/ /g, ' ');

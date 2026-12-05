@@ -31,6 +31,30 @@ export function setMuted(m: boolean) {
   } catch {
     /* preference only */
   }
+  // Sounds already scheduled (a bot turn is queued seconds ahead) must stop too: cut their bus off the speakers.
+  if (m) silenceScheduled();
+  announceAudioChange();
+}
+
+function silenceScheduled() {
+  if (!sfxBus) return;
+  sfxBus.disconnect();
+  sfxBus = null;
+}
+
+/** Lets every set of audio buttons on the page show the same state. */
+export const AUDIO_CHANGE_EVENT = 'chronotechnia:audio';
+export function announceAudioChange() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUDIO_CHANGE_EVENT));
+}
+
+// Development: a code reload must not leave the old audio running out of reach of the buttons.
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    silenceScheduled();
+    void ctx?.close();
+    ctx = null;
+  });
 }
 
 /** The shared audio context (created on first use; null where WebAudio is missing). */

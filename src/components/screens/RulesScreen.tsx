@@ -375,8 +375,13 @@ export function RulesScreen() {
                 worker” = <b>neutral</b>.
               </li>
               <li>
-                <b>The sector label</b> gives the action and its strength per spot in order — e.g. <i>EXCAVATION : ARTIFACT 3/2/1</i> = the 1st spot
-                draws 3 Artifacts (keep 1), the 2nd draws 2, the 3rd draws 1.
+                <b>The numbers in brackets</b> are the action's strength on each kind of spot: <b>preferred / secondary / neutral</b>. An arrow
+                means “draw, then keep”: <i>EXCAVATION : ARTIFACT (3/2/1→1)</i> = draw 3 Artifacts on the preferred spot, 2 on the secondary, 1 on a
+                neutral spot, and keep 1. A <b>0</b> means that spot does not do the action — <i>PROJECT (3/0→1)</i>: the preferred spot draws 3
+                Projects, the neutral return spot draws none. Numbers without an arrow, like <i>GAIN 4/3/2/1</i>, are amounts per spot in order.
+              </li>
+              <li>
+                <b>Rest the pointer on any spot</b> to see exactly what it does: the action, who may stand there, and its extras.
               </li>
               <li>
                 <b>Green ▲</b> marks what you <b>gain</b>, <b>red ▼</b> what you <b>pay</b>. Red badges (+1 / +2) are Fractures for crowded neutral

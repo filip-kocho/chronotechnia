@@ -1,12 +1,14 @@
 /**
- * Designer requests 2026-12-04/05: calm ambient music that belongs to the game — now a real recording,
- * "Contemplation" by Joth (OpenGameArt, CC0; see public/audio/CREDITS.txt), looped quietly under the table
+ * Designer requests 2026-12-04/05: music that belongs to the game's clockwork / time theme — "We Have Time"
+ * by KiluaBoy (OpenGameArt, CC0; see public/audio/CREDITS.txt), a clock-tower loop played quietly under the table
  * sounds. On by default; the choice is remembered per browser. Browsers only allow sound after the player has
  * touched the page, so the music starts with the first click or key press, and it fades in and out.
  */
+import { announceAudioChange } from './sound';
+
 const KEY = 'chronotechnia.music.v1';
 const VOLUME = 0.35;
-const SRC = `${import.meta.env.BASE_URL}audio/music/contemplation.mp3`;
+const SRC = `${import.meta.env.BASE_URL}audio/music/we-have-time.ogg`;
 
 let enabled = (() => {
   try {
@@ -33,6 +35,16 @@ export function setMusicOn(on: boolean) {
   }
   if (on) startMusic();
   else stopMusic();
+  announceAudioChange();
+}
+
+// Development: a code reload must not leave the old track playing out of reach of the button.
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    if (fadeTimer) clearInterval(fadeTimer);
+    el?.pause();
+    el = null;
+  });
 }
 
 function element(): HTMLAudioElement | null {
@@ -89,7 +101,10 @@ export function stopMusic() {
   const a = el;
   playing = false;
   if (!a) return;
-  fade(a, 0, 1200, () => a.pause());
+  fade(a, 0, 1200, () => {
+    // Turned back on during the fade-out: keep playing.
+    if (!enabled) a.pause();
+  });
 }
 
 let armed = false;
