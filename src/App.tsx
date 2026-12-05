@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { AudioToggles } from './components/ui/AudioToggles';
 import { initMusic } from './components/ui/music';
+import { primeSounds } from './components/ui/sound';
 import { useGameStore } from './game/state/gameStore';
 import { GameScreen } from './components/screens/GameScreen';
 import { MenuScreen } from './components/screens/MenuScreen';
@@ -20,7 +21,11 @@ function Loading() {
 export default function App() {
   const screen = useGameStore((s) => s.screen);
   const game = useGameStore((s) => s.game);
-  useEffect(() => initMusic(), []);
+  useEffect(() => {
+    initMusic();
+    window.addEventListener('pointerdown', primeSounds, { once: true });
+    return () => window.removeEventListener('pointerdown', primeSounds);
+  }, []);
   const content = (() => {
     if (screen === 'setup') return <SetupScreen />;
     if (screen === 'rules') return <RulesScreen />;

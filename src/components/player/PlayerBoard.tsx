@@ -530,6 +530,7 @@ export function PlayerBoard({
           cardMoves={interactive ? lab.cardMoves : []}
           onCardMove={lab.onCardMove}
           showPrivate={interactive}
+          labWorkers={{ movable: lab.movableWorkers, selected: lab.selectedWorkerId, onWorker: lab.onWorker }}
         />
       </div>
     </section>

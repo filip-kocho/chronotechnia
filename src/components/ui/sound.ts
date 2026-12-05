@@ -49,7 +49,63 @@ export function audioContext(): AudioContext | null {
 
 function audio(): AudioContext | null {
   if (muted) return null;
-  return audioContext();
+  const c = audioContext();
+  if (c) preload(c);
+  return c;
+}
+
+/**
+ * Designer request 2026-12-05: real recordings for the table — Kenney's Casino Audio and RPG Sound Pack (CC0, see
+ * public/audio/CREDITS.txt). Each sound picks one of its variants at random with a slight pitch change, so repeats
+ * never sound mechanical. Until a file has loaded (or where it cannot be decoded) the synthesised sound plays.
+ */
+const SFX_BASE = `${import.meta.env.BASE_URL}audio/sfx/`;
+const SAMPLES = {
+  lay: ['chip-lay-1', 'chip-lay-2', 'chip-lay-3'],
+  stack: ['chips-stack-1', 'chips-stack-2'],
+  handle: ['chips-handle-1'],
+  slide: ['card-slide-1', 'card-slide-2', 'card-slide-3', 'card-slide-4'],
+  place: ['card-place-1', 'card-place-2', 'card-place-3'],
+  shuffle: ['card-shuffle'],
+  coins: ['handleCoins', 'handleCoins2', 'chips-collide-1', 'chips-collide-2'],
+  click: ['metalClick'],
+  latch: ['metalLatch'],
+  knock: ['bookPlace1'],
+  page: ['bookFlip2'],
+  book: ['bookOpen'],
+} as const;
+type SampleGroup = keyof typeof SAMPLES;
+
+const buffers = new Map<string, AudioBuffer>();
+let preloading = false;
+function preload(c: AudioContext) {
+  if (preloading || typeof fetch === 'undefined') return;
+  preloading = true;
+  for (const name of new Set(Object.values(SAMPLES).flat())) {
+    fetch(`${SFX_BASE}${name}.ogg`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
+      .then((b) => c.decodeAudioData(b))
+      .then((buf) => void buffers.set(name, buf))
+      .catch(() => {
+        /* the synthesised sound stays in use */
+      });
+  }
+}
+
+/** Play one variant of a recorded sound; false when none is loaded (the caller then synthesises). */
+function sample(c: AudioContext, group: SampleGroup, at: number, gain = 1, rate = 1): boolean {
+  const names = SAMPLES[group];
+  const name = names[Math.floor(Math.random() * names.length)]!;
+  const buf = buffers.get(name) ?? names.map((n) => buffers.get(n)).find(Boolean);
+  if (!buf) return false;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate * (0.96 + Math.random() * 0.08);
+  const g = c.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(out(c));
+  src.start(at);
+  return true;
 }
 
 /** Effects go through one bus with a gentle compressor so stacked sounds never clip. */
@@ -139,6 +195,7 @@ export function playClack(delay = 0) {
   const c = audio();
   if (!c) return;
   const t = now(c, delay);
+  if (sample(c, 'lay', t, 0.9)) return;
   burst(c, t, { freq: 1900, q: 3, dur: 0.05, gain: 0.45 });
   tone(c, t, 190, 0.09, 0.3, 'triangle', 120);
   burst(c, t + 0.05, { freq: 2300, q: 4, dur: 0.03, gain: 0.1 });
@@ -149,12 +206,15 @@ export function playPlace(delay = 0) {
   const c = audio();
   if (!c) return;
   const t = now(c, delay);
+  if (sample(c, 'stack', t, 0.75)) return;
   burst(c, t, { freq: 1400, q: 2, dur: 0.06, gain: 0.3 });
   tone(c, t, 240, 0.07, 0.18, 'triangle', 170);
 }
 
 /** Wheel pitch: the Gate wheel is small and bright, the Future ring large and deep. */
 const WHEEL_PITCH: Record<string, number> = { gate: 4200, profession: 3400, future: 2500 };
+/** The same, as a playback rate for the recorded click. */
+const WHEEL_RATE: Record<string, number> = { gate: 1.25, profession: 1, future: 0.78 };
 
 /** A ratchet: one click per notch, then the gear settles into its detent. */
 export function playTicks(notches = 1, delay = 0, mechanism = 'gate') {
@@ -162,6 +222,12 @@ export function playTicks(notches = 1, delay = 0, mechanism = 'gate') {
   if (!c) return;
   const p = WHEEL_PITCH[mechanism] ?? 3400;
   const n = Math.min(notches, 8);
+  const rate = WHEEL_RATE[mechanism] ?? 1;
+  if (buffers.has('metalClick')) {
+    for (let i = 0; i < n; i++) sample(c, 'click', now(c, delay + i * 0.11), 0.7, rate);
+    sample(c, 'latch', now(c, delay + n * 0.11), 0.35, rate);
+    return;
+  }
   for (let i = 0; i < n; i++) {
     const t = now(c, delay + i * 0.085);
     burst(c, t, { freq: p, q: 8, dur: 0.025, gain: 0.32 });
@@ -175,6 +241,7 @@ export function playTicks(notches = 1, delay = 0, mechanism = 'gate') {
 export function playSwish(delay = 0) {
   const c = audio();
   if (!c) return;
+  if (sample(c, 'slide', now(c, delay), 0.9)) return;
   sweep(c, now(c, delay), 800, 4200, 0.22, 0.22);
 }
 
@@ -183,6 +250,7 @@ export function playFlip(delay = 0) {
   const c = audio();
   if (!c) return;
   const t = now(c, delay);
+  if (sample(c, 'place', t, 0.9)) return;
   sweep(c, t, 2600, 900, 0.12, 0.16, 2);
   burst(c, t + 0.11, { freq: 900, q: 1, dur: 0.05, gain: 0.28, type: 'lowpass' });
 }
@@ -191,6 +259,7 @@ export function playFlip(delay = 0) {
 export function playRiffle(delay = 0) {
   const c = audio();
   if (!c) return;
+  if (sample(c, 'shuffle', now(c, delay), 0.8)) return;
   for (let i = 0; i < 6; i++) burst(c, now(c, delay + i * 0.04), { freq: 2600 + i * 200, q: 3, dur: 0.035, gain: 0.18 });
   sweep(c, now(c, delay + 0.26), 900, 3800, 0.2, 0.16);
 }
@@ -200,6 +269,7 @@ export function playCoin(delay = 0) {
   const c = audio();
   if (!c) return;
   const t = now(c, delay);
+  if (sample(c, 'coins', t, 0.8)) return;
   tone(c, t, 2637, 0.25, 0.1);
   tone(c, t, 3951, 0.18, 0.05);
   tone(c, t + 0.07, 3136, 0.3, 0.09);
@@ -209,6 +279,7 @@ export function playCoin(delay = 0) {
 export function playKnock(delay = 0) {
   const c = audio();
   if (!c) return;
+  if (sample(c, 'knock', now(c, delay), 0.8)) return;
   for (const d of [0, 0.14]) {
     const t = now(c, delay + d);
     tone(c, t, 140, 0.1, 0.3, 'sine', 90);
@@ -220,14 +291,15 @@ export function playKnock(delay = 0) {
 export function playRecall(delay = 0) {
   const c = audio();
   if (!c) return;
-  sweep(c, now(c, delay), 3800, 700, 0.25, 0.14, 4);
-  playClack(delay + 0.24);
+  if (!sample(c, 'handle', now(c, delay), 0.7)) sweep(c, now(c, delay), 3800, 700, 0.25, 0.14, 4);
+  playClack(delay + 0.3);
 }
 
 /** A Mastery: a shimmering glissando. */
 export function playShimmer(delay = 0) {
   const c = audio();
   if (!c) return;
+  sample(c, 'book', now(c, delay), 0.6);
   [1318.5, 1568, 1975.5, 2349.3, 2637].forEach((f, i) => tone(c, now(c, delay + i * 0.05), f, 0.6, 0.05));
 }
 
@@ -285,7 +357,7 @@ export function playCommands(cmds: Command[], start = 0): number {
     switch (c.type) {
       case 'ROTATE':
         playTicks(c.notches, d, c.mechanism);
-        d += Math.min(c.notches, 8) * 0.085 + 0.15;
+        d += Math.min(c.notches, 8) * 0.11 + 0.15;
         break;
       case 'MOVE_WORKER':
         if (c.to.zone === 'board') playClack(d + 0.12);
@@ -349,4 +421,11 @@ export function playTurnSounds(before: GameState, after: GameState, cmds: Comman
   const d = playCommands(cmds);
   playOutcome(before, after, d + 0.1);
   return d + 0.6;
+}
+
+/** Start loading the recorded sounds early (call on the first click), so even the first action uses them. */
+export function primeSounds() {
+  if (muted) return;
+  const c = audioContext();
+  if (c) preload(c);
 }

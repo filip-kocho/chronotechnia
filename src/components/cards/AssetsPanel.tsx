@@ -11,6 +11,7 @@ import type { GameState, PlayerState } from '../../game/types/game';
 import type { Profession } from '../../game/types/board';
 import { GATE_GLYPH, PROFESSION_COLOR, PROFESSION_ICON, PROFESSION_LABEL } from '../ui/icons';
 import { CardView, Cost, TypeToken } from './CardView';
+import { WorkerPiece } from '../board/WorkerPiece';
 import { CATEGORY_COLOR, CATEGORY_ICON, TYPE_ICON, typeLabel, TYPE_COLOR } from './cardIcons';
 import { IconText, Lp } from '../ui/IconText';
 import { agendaText, passiveText } from './cardText';
@@ -34,12 +35,15 @@ export function AssetsPanel({
   cardMoves = [],
   onCardMove,
   showPrivate = false,
+  labWorkers,
 }: {
   game: GameState;
   playerIndex: number;
   cardMoves?: MoveOption[];
   onCardMove?: (m: MoveOption) => void;
   showPrivate?: boolean;
+  /** RD-75: workers standing on card spots can be deployed — selecting them happens here, on their card. */
+  labWorkers?: { movable: Set<string>; selected: string | null; onWorker: (id: string) => void };
 }) {
   const { setInspect, dispatch } = useGameStore();
   const player = game.players[playerIndex]!;
@@ -53,12 +57,38 @@ export function AssetsPanel({
   const installs = cardMoves.filter((m) => m.to.zone === 'lab-card' && m.to.mode === 'install');
   const canInvoke = showPrivate && (game.turn.phase === 'rotate' || game.turn.phase === 'move');
 
+  /** The player's own worker on this card, as a token to select when it may move (RD-75). */
+  const occupantButton = (cardId: string) => {
+    const w = game.workers.find((x) => x.owner === playerIndex && x.location.zone === 'lab-card' && x.location.cardId === cardId);
+    if (!w || !labWorkers?.movable.has(w.id)) return null;
+    const sel = labWorkers.selected === w.id;
+    return (
+      <button
+        className={`btn-sm h-7 flex-1 justify-center gap-1 px-2 ${sel ? 'btn-sm-on' : 'hand-blink'}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          labWorkers.onWorker(w.id);
+        }}
+        aria-pressed={sel}
+        title={`${PROFESSION_LABEL[w.profession]} on this card: ${sel ? 'selected — now click where it goes' : 'select it to move'}`}
+        aria-label={`Select the ${PROFESSION_LABEL[w.profession]} on this card`}
+      >
+        <svg width={20} height={20} viewBox="-24 -24 48 48" className="overflow-visible" aria-hidden>
+          <WorkerPiece worker={w} color={player.color} movable={!sel} selected={sel} size={14} />
+        </svg>
+        <span className="text-[10px]">{sel ? 'Selected' : 'Move'}</span>
+      </button>
+    );
+  };
+
   const actions = (cardId: string, extra?: React.ReactNode) => {
     const ms = movesFor(cardId);
-    if ((!ms.length || !onCardMove) && !extra) return undefined;
+    const move = occupantButton(cardId);
+    if ((!ms.length || !onCardMove) && !extra && !move) return undefined;
     const worker = SPOT_WORKER[getCard(cardId).category];
     return (
       <div className="flex gap-1">
+        {move}
         {extra}
         {onCardMove &&
           ms.map((m) => {
