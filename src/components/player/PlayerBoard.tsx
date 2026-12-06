@@ -20,7 +20,7 @@ import { PILE_KEYS } from "../../game/types/resources";
 import { AssetsPanel } from "../cards/AssetsPanel";
 import { Cost } from "../cards/CardView";
 import { DecisionPanel } from "../cards/DecisionPanel";
-import { WorkerPiece } from "../board/WorkerPiece";
+import { LabToken } from "../board/WorkerPiece";
 import { ChoicePrompt } from "../ui/ChoicePrompt";
 import {
   GATE_GLYPH,
@@ -583,7 +583,7 @@ function ReturnTrack({
           return (
             <li
               key={spot}
-              className="track-slot flex h-8 items-center justify-between rounded-md px-1"
+              className="track-slot flex min-h-8 items-center justify-between rounded-md px-1 py-0.5"
               title={
                 reward === "removeTf"
                   ? `Spot ${spot + 1}: remove ${spot + 1} TF`
@@ -595,7 +595,6 @@ function ReturnTrack({
                   worker={w}
                   color={color}
                   lab={lab}
-                  small
                   highlight={selProf.has(profession) && spot === lastSpot}
                 />
               ) : (
@@ -625,33 +624,23 @@ function LabWorker({
   worker,
   color,
   lab,
-  small,
   highlight,
 }: {
   worker: Worker;
   color: string;
   lab: LabInteraction;
-  small?: boolean;
   highlight?: boolean;
 }) {
-  const s = small ? 26 : 40;
+  // Designer request 2026-12-06: the same size as on the main board (LabToken).
   return (
-    <svg
-      width={s}
-      height={s}
-      viewBox="-24 -24 48 48"
-      className="overflow-visible"
-    >
-      <WorkerPiece
-        worker={worker}
-        color={color}
-        movable={lab.movableWorkers.has(worker.id)}
-        selected={lab.selectedWorkerId === worker.id}
-        onClick={() => lab.onWorker(worker.id)}
-        size={small ? 13 : 14}
-        highlight={highlight}
-      />
-    </svg>
+    <LabToken
+      worker={worker}
+      color={color}
+      movable={lab.movableWorkers.has(worker.id)}
+      selected={lab.selectedWorkerId === worker.id}
+      onClick={() => lab.onWorker(worker.id)}
+      highlight={highlight}
+    />
   );
 }
 
@@ -700,7 +689,7 @@ function ExplorerSpot({
       aria-label={title}
     >
       {occupant ? (
-        <LabWorker worker={occupant} color={player.color} lab={lab} small />
+        <LabWorker worker={occupant} color={player.color} lab={lab} />
       ) : (
         <span className="flex flex-col items-center leading-none">
           <Icon size={18} color={PROFESSION_COLOR.explorer} />

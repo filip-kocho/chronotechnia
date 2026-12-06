@@ -1,5 +1,6 @@
+import { PROJECTS } from '../data/cards';
 import { describe, expect, it } from 'vitest';
-import { BASIC_WEIGHTS, DEFAULT_WEIGHTS, chooseTurn, decideGreedy, evaluate, exchangesFor, playBotTurn, tokenChoices } from '../ai/Bot';
+import { BASIC_WEIGHTS, DEFAULT_WEIGHTS, chooseTurn, decideGreedy, evaluate, exchangesFor, playBotTurn, tokenChoices, handReach } from '../ai/Bot';
 import { decisionOptions } from '../engine/DecisionEngine';
 import { ARTIFACTS, TECHNOLOGIES, getTechnology } from '../data/cards';
 
@@ -184,5 +185,26 @@ describe('smart bots (designer request 2026-12-04)', () => {
     const cmds = decideGreedy(s, s.currentPlayer, DEFAULT_WEIGHTS)!.commands;
     expect(cmds[0]).toEqual({ type: 'EXCHANGE', give: 'credits', get: 'knowledge' });
     expect(cmds.at(-1)).toMatchObject({ type: 'DECIDE', cardId: tech, how: 'build' });
+  });
+});
+
+/** Designer report 2026-12-06: bots sat on a hand of 3 Projects and stopped taking other cards. */
+describe('bot hand management', () => {
+  it('each further Project in hand is worth less, so the hand keeps room for other cards', () => {
+    const s = createGame({ seed: 'hand', players: [{ name: 'A', color: '#fff', bot: true }, { name: 'B', color: '#000', bot: true }] });
+    const projs = PROJECTS.slice(0, 3);
+    const val = (n: number) => {
+      const g = structuredClone(s);
+      g.players[0]!.assets.hand = projs.slice(0, n).map((x) => ({ id: x.id, discount: 0 }));
+      return evaluate(g, 0, DEFAULT_WEIGHTS);
+    };
+    expect(val(3) - val(2)).toBeLessThan(val(1) - val(0));
+  });
+  it('a hand card of a type already in play is far from playable', () => {
+    const s = createGame({ seed: 'hand', players: [{ name: 'A', color: '#fff', bot: true }, { name: 'B', color: '#000', bot: true }] });
+    const [a, b] = PROJECTS.filter((x) => x.type === PROJECTS[0]!.type);
+    const p = s.players[0]!;
+    p.assets.projects = [{ id: a!.id, stage: 2 }];
+    expect(handReach(s, p, b!.id)).toBeLessThan(0.2);
   });
 });

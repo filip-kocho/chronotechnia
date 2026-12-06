@@ -64,6 +64,8 @@ export interface RuleConfig {
   tfPenaltyPerFracture: number;
   /** UR-08 */
   trTarget: number;
+  /** RD-105: completed Projects of one player that also start the final round (0 = off). */
+  endProjects?: number;
   /** UR-09 */
   maxActiveAgendas: number;
   /** UR-07 */
@@ -207,6 +209,7 @@ export const DEFAULT_CONFIG: RuleConfig = {
   // RD-55: 1 LP lost per personal Fracture.
   tfPenaltyPerFracture: 1,
   trTarget: 10, // 5 × players (RD-100; set by makeConfig)
+  endProjects: 5, // RD-105
   maxActiveAgendas: 5, // RD-94: at most 5 private Agendas (a new one replaces the oldest)
   maxAchievements: 5, // RD-94
   projectCompletion: 'lab',

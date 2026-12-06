@@ -1,6 +1,6 @@
 import { SEGMENT_BY_ID, getSpace } from "../data/board";
 import { getCard, getFacility, getMastery, getProject, getTechnology } from "../data/cards";
-import { nextStageName, ownedTypes, stageCost } from "../engine/ScientificDependencyEngine";
+import { missingRequirements, nextStageName, ownedTypes, stageCost } from "../engine/ScientificDependencyEngine";
 import {
   recruitOffer,
   choiceKindFor,
@@ -60,6 +60,9 @@ export interface BotWeights {
 const DUPLICATE_SHARE = 0.25;
 
 /** The earlier plain bot (no planning), kept for comparisons. */
+/** Share of a card's price an owned card keeps in the bot's valuation (see evaluate). */
+const PRICE_KEPT = 0.6;
+
 export const BASIC_WEIGHTS: BotWeights = {
   resource: 0.35,
   artifact: 1.2,
@@ -110,25 +113,47 @@ export function evaluate(
   v += p.assets.artifacts.length * w.artifact;
   // Designer request 2026-12-04: a second Technology / Facility of a type already owned adds little (its type
   // opens nothing new) — Artifacts are exempt. Bots take a token for a type they need instead.
+  // RD-103 (prices ×3): an owned card also keeps part of what it cost, so a fair price never looks like a loss —
+  // otherwise bots stop buying and only reserve cards into a hand they never play (designer report 2026-12-06).
+  const paid = (cost: Partial<Record<string, number>>) => RESOURCE_TYPES.reduce((n, k) => n + (cost[k] ?? 0), 0) * w.resource * PRICE_KEPT;
   const seenT = new Set<string>();
   for (const id of p.assets.technologies) {
     const t = getTechnology(id).type;
-    v += seenT.has(t) ? DUPLICATE_SHARE * w.technology : w.technology;
+    v += (seenT.has(t) ? DUPLICATE_SHARE : 1) * (w.technology + paid(getTechnology(id).cost));
     seenT.add(t);
   }
   const seenF = new Set<string>();
   for (const f of p.assets.facilities) {
-    const t = getFacility(f.id).type;
-    v += (seenF.has(t) ? DUPLICATE_SHARE * w.facility : w.facility) + (f.level === 2 ? w.facilityLevel2 : 0);
+    const card = getFacility(f.id);
+    const t = card.type;
+    v += (seenF.has(t) ? DUPLICATE_SHARE : 1) * (w.facility + paid(card.cost)) + (f.level === 2 ? w.facilityLevel2 + paid(card.upgradeCost) : 0);
     seenF.add(t);
+  }
+  // Project stages paid so far (stage 2 = researched, 3 = implemented, 4 = completed).
+  for (const pr of p.assets.projects) {
+    const st = getProject(pr.id).stages;
+    if (pr.stage >= 2) v += paid(st.research.cost);
+    if (pr.stage >= 3) v += paid(st.implementation.cost);
+    if (pr.stage >= 4) v += paid(st.completion.cost);
   }
   // RD-57: a card in hand is worth part of a played one, by what it leads to: a Project by its LP; a Technology /
   // Facility of a type not owned yet more than a duplicate.
+  // Designer request 2026-12-06: a hand card is worth what the bot can make of it — one it is far from playing
+  // (requirements missing, nowhere on offer) is worth little, so the bot swaps or trades it for a better card
+  // instead of sitting on a full hand.
+  // Each further Project in hand is worth half the one before: Projects are only started with Facility types the
+  // bot must first build, so a hand of Projects alone leads nowhere — the room is better kept for those cards.
+  const handProjects = (p.assets.hand ?? [])
+    .filter((h) => getCard(h.id).category === "project")
+    .map((h) => handReach(state, p, h.id) * (0.35 * (w.projectStage + 1) * (getProject(h.id).lp / 10) + 0.5))
+    .sort((a, b) => b - a);
+  handProjects.forEach((x, i) => (v += x / 2 ** i));
   for (const h of p.assets.hand ?? []) {
     const card = getCard(h.id);
-    if (card.category === "project") v += 0.35 * (w.projectStage + 1) * (getProject(h.id).lp / 10) + 0.5;
-    else if (card.category === "technology") v += (seenT.has(card.type as string) ? 0.1 : 0.4) * w.technology;
-    else if (card.category === "facility") v += (seenF.has(card.type as string) ? 0.1 : 0.4) * w.facility;
+    const reach = handReach(state, p, h.id);
+    if (card.category === "project") continue; // valued above
+    else if (card.category === "technology") v += reach * (seenT.has(card.type as string) ? 0.1 : 0.4) * w.technology;
+    else if (card.category === "facility") v += reach * (seenF.has(card.type as string) ? 0.1 : 0.4) * w.facility;
   }
   // RD-81: a started Project develops without its Facility types (they only gate the start).
   for (const pr of p.assets.projects) {
@@ -174,6 +199,37 @@ export function evaluate(
   return v;
 }
 
+/** RD-90: the player already has a card of this card's type in play (Technology, Facility or Project). */
+export function typeInPlay(p: PlayerState, cardId: string): boolean {
+  const card = getCard(cardId);
+  const t = card.type as string;
+  if (card.category === "project") return p.assets.projects.some((x) => getProject(x.id).type === t);
+  if (card.category === "technology") return p.assets.technologies.some((id) => getTechnology(id).type === t);
+  if (card.category === "facility") return p.assets.facilities.some((f) => getFacility(f.id).type === t);
+  return false;
+}
+
+/**
+ * How close the player is to playing a hand card, 0.1–1: each required type neither owned nor covered by a token
+ * lowers it — less when a card of that type is on offer (or in hand), so it can still be got.
+ */
+export function handReach(state: GameState, p: PlayerState, cardId: string): number {
+  const card = getCard(cardId);
+  if (card.category !== "project" && card.category !== "technology" && card.category !== "facility") return 1;
+  // RD-90: one card per type — playing a card of a type already in play means giving up that card.
+  if (typeInPlay(p, cardId)) return 0.1;
+  const missing = missingRequirements(p, card as never);
+  if (!missing.length) return 1;
+  const hand = (p.assets.hand ?? []).map((h) => h.id).filter((id) => id !== cardId);
+  const offer =
+    card.category === "project" ? [...state.supply.facilityMarket, ...hand.filter((id) => getCard(id).category === "facility")]
+    : card.category === "facility" ? [...state.supply.technologyMarket, ...hand.filter((id) => getCard(id).category === "technology")]
+    : [];
+  const onOffer = new Set(offer.map((id) => getCard(id).type as string));
+  const gap = missing.reduce((n, t) => n + (onOffer.has(t) ? 0.5 : 1), 0);
+  return Math.max(0.1, 1 - 0.35 * gap);
+}
+
 /**
  * Backward chain from held Projects (see BotWeights.projectPlan). The need sets are built from the cards the
  * player can actually get (hand + markets), independent of what is owned, so owning a needed type raises the
@@ -181,11 +237,16 @@ export function evaluate(
  */
 function projectPlan(state: GameState, pi: number): number {
   const p = state.players[pi]!;
-  const hand = (p.assets.hand ?? []).map((h) => h.id);
+  // Designer request 2026-12-06: a hand card blocked by a card of its type in play plans nothing.
+  const hand = (p.assets.hand ?? []).map((h) => h.id).filter((id) => !typeInPlay(p, id));
   const ofCat = (ids: string[], cat: string) =>
     ids.filter((id) => getCard(id).category === cat);
+  // Plan from the started Projects and the two hand Projects closest to starting.
+  const handProjects = ofCat(hand, "project")
+    .sort((a, b) => handReach(state, p, b) - handReach(state, p, a))
+    .slice(0, 2);
   const held = [
-    ...ofCat(hand, "project"),
+    ...handProjects,
     ...p.assets.projects.filter((x) => x.stage < 4).map((x) => x.id),
   ];
   if (!held.length) return 0;
@@ -242,7 +303,7 @@ function projectPlan(state: GameState, pi: number): number {
  */
 function sciencePlan(state: GameState, pi: number): number {
   const p = state.players[pi]!;
-  const hand = (p.assets.hand ?? []).map((h) => h.id);
+  const hand = (p.assets.hand ?? []).map((h) => h.id).filter((id) => !typeInPlay(p, id));
   const share = (req: string[], owned: Set<string>) =>
     req.length ? req.filter((t) => owned.has(t)).length / req.length : 1;
   const art = ownedTypes(p, "artifact");
@@ -426,7 +487,9 @@ export function tokenChoices(state: GameState, m: MoveOption): ActionChoice[] {
   for (const o of acquireOffers(state, state.currentPlayer)) {
     // Only when the tokens help another reachable card: tokens wanted just by the card given up are useless.
     const others = wantedTokenTypes(state, p, o.cardId);
-    if (!o.legal || !o.types.some((t) => others[o.how].has(t))) continue;
+    // Designer request 2026-12-06: also trade away a hand card the bot is far from playing — it frees the hand.
+    const dead = handReach(state, p, o.cardId) <= 0.35;
+    if (!o.legal || (!dead && !o.types.some((t) => others[o.how].has(t)))) continue;
     out.push({ kind: "acquire", cardId: o.cardId, from: o.from });
     if (out.length >= 6) break;
   }

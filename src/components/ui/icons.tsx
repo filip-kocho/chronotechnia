@@ -5,6 +5,7 @@ import {
   Compass,
   DraftingCompass,
   FlaskConical,
+  History,
   Hourglass,
   Wrench,
   Zap,
@@ -106,6 +107,12 @@ export function TriangleMark({ up, size = 11, ...rest }: { up: boolean; size?: n
 
 /** Antique gold. */
 export const LP_COLOR = '#c9a24d';
+
+/** Temporal Restoration (designer request 2026-12-06: the icon in place of the letters "TR"). */
+export const TR_COLOR = '#ddd6fe';
+export function RestorationIcon({ size = 14, color = TR_COLOR, ...rest }: { size?: number; color?: string } & Omit<LucideProps, 'ref'>) {
+  return <History size={size} color={color} strokeWidth={2.2} aria-label="Temporal Restoration" {...rest} />;
+}
 
 /**
  * Legacy Points (designer request 2026-12-02): a central discovery — a four-pointed spark — surrounded by

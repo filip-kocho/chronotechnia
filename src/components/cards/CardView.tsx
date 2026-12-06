@@ -7,7 +7,6 @@ import {
   FlaskConical,
   GraduationCap,
   Hammer,
-  History,
   Link2,
   Microscope,
   RefreshCw,
@@ -20,11 +19,12 @@ import type { Card, PileSpec, ProjectStage } from '../../game/types/cards';
 import { ARTIFACT_TYPES, FACILITY_TYPES, PROJECT_STAGES, PROJECT_TYPES, TECHNOLOGY_TYPES } from '../../game/types/cards';
 import type { Profession } from '../../game/types/board';
 import { PILE_KEYS } from '../../game/types/resources';
-import { PROFESSION_COLOR, PROFESSION_LABEL, ProfessionIcon, ResourceIcon, TriangleMark } from '../ui/icons';
+import { PROFESSION_COLOR, PROFESSION_LABEL, ProfessionIcon, ResourceIcon, RestorationIcon, TriangleMark } from '../ui/icons';
 import { IconText, Lp } from '../ui/IconText';
 import { CATEGORY_COLOR, CATEGORY_ICON, CATEGORY_LABEL, TYPE_ICON, typeLabel, TYPE_COLOR } from './cardIcons';
 import { agendaText, conditionsText, effectsText, masteryText, passiveText } from './cardText';
 import { EnhancementTile } from './EnhancementTile';
+import { LabToken } from '../board/WorkerPiece';
 
 /** Category feel (designer brief, 2026-11-29) and the background of the type line. */
 const FEEL: Record<Card['category'], { tagline: string; typeBg: string }> = {
@@ -155,10 +155,18 @@ function Line({ icon: Icon, title, children, dim, color }: { icon: LucideIcon; t
 }
 
 /**
- * The worker spot of a card, drawn on the row of the action it triggers. Filled with the occupant's colour
- * when taken; blinks when the selected returning worker may take it.
+ * The worker spot of a card, drawn on the row of the action it triggers; blinks when the selected returning worker
+ * may take it. Designer request 2026-12-06: a worker on it is the same painted wooden token as on the main board.
  */
 function WorkerSpot({ profession, occupantColor, ready }: { profession: Profession; occupantColor?: string; ready?: boolean }) {
+  if (occupantColor) {
+    const title = `${PROFESSION_LABEL[profession]} worker spot (occupied)`;
+    return (
+      <span className="inline-flex shrink-0 items-center justify-center" title={title} aria-label={title}>
+        <LabToken worker={{ id: `spot-${profession}`, owner: 0, profession, location: { zone: 'lab-start' } }} color={occupantColor} selected={false} movable={false} />
+      </span>
+    );
+  }
   return (
     <span
       className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${ready ? 'hand-blink' : ''}`}
@@ -391,7 +399,7 @@ export function CardView({ cardId, compact, level, stage, charges, occupantColor
             </span>
             <span className="inline-flex items-center gap-0.5 font-mono text-violet-200" title="Temporal Restoration, gained on completion">
               {card.tr}
-              <History size={12} aria-label="TR" />
+              <RestorationIcon size={12} />
             </span>
           </div>
         </>

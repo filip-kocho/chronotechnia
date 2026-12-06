@@ -6,7 +6,7 @@ import type { GameState } from '../../game/types/game';
 import { PILE_KEYS } from '../../game/types/resources';
 import { MainBoard, type BoardInteraction } from '../board/MainBoard';
 import { Lp } from '../ui/IconText';
-import { ResourceIcon } from '../ui/icons';
+import { ResourceIcon, RestorationIcon } from '../ui/icons';
 
 const READ_ONLY: BoardInteraction = {
   legalSpaces: new Set(),
@@ -127,7 +127,8 @@ export function HistoryScreen() {
             <h3 className="mb-2 flex justify-between text-xs uppercase tracking-[0.25em] text-brass-200">
               <span>Institutions</span>
               <span className="normal-case tracking-normal text-slate-400">
-                TR {state.temporalRestoration}/{state.config.trTarget}
+                <RestorationIcon size={13} className="mr-1 inline-block align-[-2px]" />
+                {state.temporalRestoration}/{state.config.trTarget}
               </span>
             </h3>
             <ul className="flex flex-col gap-2">

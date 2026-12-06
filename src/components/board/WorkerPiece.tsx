@@ -7,13 +7,30 @@ import { PROFESSION_ICON, PROFESSION_LABEL } from '../ui/icons';
  * shadow, the token's edge, a bevelled top with a faint wood grain and the profession engraved into it. When it
  * arrives on a space it drops onto the table and settles.
  */
+/** Radius of a worker token on the main board, in board units. */
+export const BOARD_TOKEN_SIZE = 15;
+
+/**
+ * A worker token outside the main board (return track, card spots, Explorer spot, Lab entrance), drawn at the same
+ * on-screen size as on the board: --worker-px, published by MainBoard (designer request 2026-12-06), at least 20 px.
+ */
+export function LabToken(props: Omit<Parameters<typeof WorkerPiece>[0], 'size'>) {
+  // Never smaller than 20 px, so a token on a small board stays easy to click.
+  const box = `calc(max(var(--worker-px, 24px), 20px) * ${(34 / (2 * BOARD_TOKEN_SIZE)).toFixed(4)})`;
+  return (
+    <svg viewBox="-17 -17 34 34" className="shrink-0 overflow-visible" style={{ width: box, height: box }} aria-hidden={!props.onClick}>
+      <WorkerPiece {...props} size={BOARD_TOKEN_SIZE} />
+    </svg>
+  );
+}
+
 export function WorkerPiece({
   worker,
   color,
   selected,
   movable,
   onClick,
-  size = 15,
+  size = BOARD_TOKEN_SIZE,
   highlight = false,
 }: {
   worker: Worker;

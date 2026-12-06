@@ -3,7 +3,8 @@ import { scoreBreakdown } from './ScoringEngine';
 
 /**
  * Endgame (RD-39 … RD-41).
- *  • When Temporal Restoration reaches the target at the end of a turn, the FINAL ROUND begins:
+ *  • When Temporal Restoration reaches the target at the end of a turn — or (RD-105) a player has completed
+ *    `config.endProjects` (5) Projects — the FINAL ROUND begins:
  *    play continues until the round is complete (the turn would pass back to the first player),
  *    so every player has taken the same number of turns.
  *  • Optional hard stop: `config.roundLimit` full rounds.
@@ -33,10 +34,19 @@ export function rankPlayers(state: GameState): Standing[] {
 /** Called by endTurn before the turn passes on. Returns log lines. Mutates the draft. */
 export function checkEndgame(draft: GameState, nextPlayer: number): { lines: string[]; finished: boolean } {
   const lines: string[] = [];
-  if (draft.status === 'playing' && draft.temporalRestoration >= draft.config.trTarget) {
-    draft.status = 'finalRound';
-    draft.finalRoundFrom = draft.turnNumber;
-    lines.push(`Temporal Restoration ${draft.temporalRestoration}/${draft.config.trTarget} reached — FINAL ROUND: play continues until the round is complete`);
+  if (draft.status === 'playing') {
+    const trDone = draft.temporalRestoration >= draft.config.trTarget;
+    // RD-105: a player who has completed 5 Projects also ends the game (in this round).
+    const need = draft.config.endProjects ?? 5;
+    const builder = need > 0 ? draft.players.find((p) => p.assets.projects.filter((x) => x.stage === 4).length >= need) : undefined;
+    if (trDone || builder) {
+      draft.status = 'finalRound';
+      draft.finalRoundFrom = draft.turnNumber;
+      const why = trDone
+        ? `Temporal Restoration ${draft.temporalRestoration}/${draft.config.trTarget} reached`
+        : `${builder!.name} has completed ${need} Projects`;
+      lines.push(`${why} — FINAL ROUND: play continues until the round is complete`);
+    }
   }
   const roundComplete = nextPlayer === 0;
   const completedRounds = Math.floor(draft.turnNumber / draft.players.length);

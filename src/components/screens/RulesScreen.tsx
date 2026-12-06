@@ -12,7 +12,7 @@ import { ACTION_EFFECT, ACTION_SYMBOL } from '../board/actionSymbols';
 import { SEGMENTS, getSpace } from '../../game/data/board';
 import { Wheel } from '../player/Wheel';
 import { CATEGORY_COLOR, CATEGORY_ICON, TYPE_ICON, typeLabel } from '../cards/cardIcons';
-import { GATE_GLYPH, GATE_NAME, PROFESSION_COLOR, PROFESSION_ICON, PROFESSION_LABEL, ResourceIcon } from '../ui/icons';
+import { GATE_GLYPH, GATE_NAME, PROFESSION_COLOR, PROFESSION_ICON, PROFESSION_LABEL, ResourceIcon, RestorationIcon } from '../ui/icons';
 
 const READ_ONLY: BoardInteraction = {
   legalSpaces: new Set(),
@@ -140,8 +140,8 @@ export function RulesScreen() {
                 <b>Facilities</b> unlock <b>Projects</b>,
               </li>
               <li>
-                and completed <b>Projects</b> score the most LP and push <b>Temporal Restoration (TR)</b> forward. When TR reaches its target, the
-                game ends after the round.
+                and completed <b>Projects</b> score the most LP and push <b>Temporal Restoration</b> <RestorationIcon size={14} className="inline-block align-[-2px]" /> forward. When <RestorationIcon size={14} className="inline-block align-[-2px]" /> reaches its target — or a player has
+                completed 5 Projects — the game ends after the round <Rd n="RD-105" />.
               </li>
             </ol>
             <p>
@@ -721,11 +721,12 @@ export function RulesScreen() {
           <Section
             id="end"
             title="13. End of the game & scoring"
-            summary="When TR reaches 5 per player (10 / 15 / 20, RD-100), finish the round so everyone has had the same number of turns; then count LP."
+            summary="When Temporal Restoration reaches 5 per player (10 / 15 / 20, RD-100), or a player has completed 5 Projects (RD-105), finish the round so everyone has had the same number of turns; then count LP."
           >
             <p>
-              Each completed Project advances Temporal Restoration by its TR value. When TR reaches the target, the <b>final round</b> begins: play
-              continues until the last player has had a turn. An optional round limit (setup) can also end the game.
+              Each completed Project advances Temporal Restoration <RestorationIcon size={14} className="inline-block align-[-2px]" /> by its <RestorationIcon size={14} className="inline-block align-[-2px]" /> value. The <b>final round</b> begins when <RestorationIcon size={14} className="inline-block align-[-2px]" /> reaches
+              the target, or when a player has <b>completed 5 Projects</b> <Rd n="RD-105" />: play continues until the last player has had a turn.
+              An optional round limit (setup) can also end the game.
             </p>
             <p>
               <b>Final LP</b> = completed Projects + Achievements + revealed Agendas + LP on other cards − 1 per Fracture. <b>Ties:</b> fewer
@@ -762,7 +763,7 @@ export function RulesScreen() {
               {(
                 [
                   ['LP', 'Legacy Points — the score.'],
-                  ['TR', 'Temporal Restoration — the shared track that ends the game.'],
+                  ['Temporal Restoration', 'The shared track (clock icon) that ends the game.'],
                   ['TF', 'Temporal Fracture — each costs 1 LP at the end.'],
                   ['Gate (α β γ δ)', 'One of four fixed columns of the board; your Gate wheel selects one.'],
                   ['Origin ⊙', 'The portal in the centre; with ⊙ selected, workers come home from the Future.'],

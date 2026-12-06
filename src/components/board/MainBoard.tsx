@@ -15,7 +15,7 @@ import { GATE_GLYPH, GATE_NAME, PROFESSION_COLOR, PROFESSION_ICON, PROFESSION_LA
 import type { PileKey } from '../../game/types/resources';
 import type { RuleConfig } from '../../game/rules/config';
 import { OriginPortal } from './OriginPortal';
-import { WorkerPiece } from './WorkerPiece';
+import { BOARD_TOKEN_SIZE, WorkerPiece } from './WorkerPiece';
 import { hideSpotCard, showSpotCard, type SpotInfo } from './SpotHoverCard';
 import { BasinFigure, SectorArt, figureInBasin } from './SectorArt';
 import { gearPath } from './gear';
@@ -60,6 +60,27 @@ const GEAR: Record<Timeline, { teeth: number; h: number }> = {
 const TIMELINE_NAME: Record<Timeline, string> = { past: 'PAST', present: 'PRESENT', future: 'FUTURE' };
 const RING_TRANSITION = 'transform 1100ms cubic-bezier(0.45, 0.05, 0.2, 1)';
 
+/**
+ * Designer request 2026-12-06: workers in the laboratory are as big as on the main board. The board publishes the
+ * on-screen diameter of its worker tokens as the CSS variable --worker-px; lab tokens (LabToken) size to it.
+ */
+function useBoardTokenSize(ref: React.RefObject<SVGSVGElement | null>) {
+  useLayoutEffect(() => {
+    const svg = ref.current;
+    if (!svg) return;
+    const root = document.documentElement;
+    const update = () => {
+      const w = svg.getBoundingClientRect().width;
+      if (w > 0) root.style.setProperty('--worker-px', `${((w / 1048) * 2 * BOARD_TOKEN_SIZE).toFixed(1)}px`);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return; // e.g. the component tests
+    const ro = new ResizeObserver(update);
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, [ref]);
+}
+
 export const MainBoard = memo(function MainBoard({ game, ui }: { game: GameState; ui: BoardInteraction }) {
   const active = game.players[game.currentPlayer]!;
   const gateTile = selectedGate(active);
@@ -71,9 +92,11 @@ export const MainBoard = memo(function MainBoard({ game, ui }: { game: GameState
   );
   const workersBySpace = new Map<string, Worker>();
   for (const w of game.workers) if (w.location.zone === 'board') workersBySpace.set(w.location.spaceId, w);
+  const svgRef = useRef<SVGSVGElement>(null);
+  useBoardTokenSize(svgRef);
 
   return (
-    <svg viewBox="-524 -524 1048 1048" className="h-full w-full select-none" role="img" aria-label="Chronotechnia main board">
+    <svg ref={svgRef} viewBox="-524 -524 1048 1048" className="h-full w-full select-none" role="img" aria-label="Chronotechnia main board">
       <defs>
         <radialGradient id="board-bg" r="0.5">
           <stop offset="0%" stopColor="#141a2e" />

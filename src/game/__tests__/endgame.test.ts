@@ -42,6 +42,27 @@ describe('endgame', () => {
     expect(s.turnNumber).toBe(3);
   });
 
+  it('RD-105: a player with 5 completed Projects starts the final round, even below the TR target', () => {
+    let s = setupGame();
+    const ids = ['PRJ-01', 'PRJ-07', 'PRJ-13', 'PRJ-19', 'PRJ-25'];
+    s.players[1]!.assets.projects = ids.slice(0, 4).map((id) => ({ id, stage: 4 as const }));
+    s = applyAll(s, passTurn);
+    expect(s.status).toBe('playing'); // 4 completed: not yet
+    s.players[1]!.assets.projects.push({ id: ids[4]!, stage: 4 });
+    s = applyAll(s, passTurn); // P1's turn ends the round with 5 completed → game over at once
+    expect(s.temporalRestoration).toBeLessThan(s.config.trTarget);
+    expect(s.status).toBe('finished');
+    expect(s.log.some((e) => /has completed 5 Projects — FINAL ROUND/.test(e.text))).toBe(true);
+  });
+
+  it('RD-105: the Project trigger can be switched off', () => {
+    let s = setupGame();
+    s.config.endProjects = 0;
+    s.players[0]!.assets.projects = ['PRJ-01', 'PRJ-07', 'PRJ-13', 'PRJ-19', 'PRJ-25'].map((id) => ({ id, stage: 4 as const }));
+    s = applyAll(s, [...passTurn, ...passTurn]);
+    expect(s.status).toBe('playing');
+  });
+
   it('an optional round limit stops the game', () => {
     let s = setupGame();
     s.config.roundLimit = 2;

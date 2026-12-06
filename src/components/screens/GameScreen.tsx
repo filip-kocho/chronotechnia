@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { RestorationIcon } from '../ui/icons';
 import { claimableAchievements } from '../../game/engine/ObjectiveEngine';
 import { BookOpen, Bot, Bug, Download, Eye, EyeOff, History, Home, Library, Upload } from 'lucide-react';
 import { AudioToggles } from '../ui/AudioToggles';
@@ -138,7 +139,7 @@ export function GameScreen({ game }: { game: GameState }) {
         <h1 className="gilded font-display text-2xl font-bold tracking-[0.3em]">CHRONOTECHNIA</h1>
         <span className="hidden text-xs italic text-slate-400 2xl:inline">History is not written. It is forged.</span>
         <div className="flex items-center gap-2" title={`Temporal Restoration ${game.temporalRestoration} of ${game.config.trTarget}: reaching it starts the final round`}>
-          <span className="font-display text-xs tracking-widest text-violet-200">TR</span>
+          <RestorationIcon size={18} />
           <div className="h-2 w-40 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={game.config.trTarget} aria-valuenow={game.temporalRestoration} aria-label="Temporal Restoration">
             <div
               className="tr-fill h-full bg-gradient-to-r from-violet-500 to-amber-300 transition-all duration-700"
