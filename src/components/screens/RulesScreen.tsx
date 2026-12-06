@@ -443,6 +443,10 @@ export function RulesScreen() {
                 </tr>
               </tbody>
             </table>
+            <p>
+              Card prices <Rd n="RD-103" />: a Technology's research cost, a Facility's build and upgrade costs and each Project stage cost are
+              <b> three times</b> the base resources (Fractures in a stage cost are not tripled). Card texts show the tripled prices.
+            </p>
             <h3>At the Research Institute or Construction Complex, choose one</h3>
             <ul>
               <li>
@@ -459,12 +463,12 @@ export function RulesScreen() {
               </li>
             </ul>
             <p>
-              <b>Your hand</b> holds at most <b>5</b> cards and scores nothing. With a full hand you may still reserve a card by discarding a
+              <b>Your hand</b> holds at most <b>3</b> cards <Rd n="RD-103" /> and scores nothing. With a full hand you may still reserve a card by discarding a
               hand card to the bottom of its deck <Rd n="RD-93" />. <b>Free play</b> <Rd n="RD-79" />: any time on your turn you may
               play hand cards whose requirements you meet — Technologies and Facilities at full cost, Projects for free. Playable hand cards blink.
             </p>
             <p>
-              <b>Card limits</b> <Rd n="RD-90" /> <Rd n="RD-99" />: you hold at most <b>5 cards in hand</b>, <b>5 Agendas</b> and <b>5 Achievements</b>,
+              <b>Card limits</b> <Rd n="RD-90" /> <Rd n="RD-99" /> <Rd n="RD-102" />: you hold at most <b>3 cards in hand</b> <Rd n="RD-103" />, <b>5 Agendas</b>, <b>5 Achievements</b> and <b>5 Temporal Masteries</b>,
               and own at most <b>one card of each type</b> of Artifact, Technology, Facility and Project (5 types each). The number of your workers
               does not limit your cards. Whenever a limit is reached you may discard or give up a card to take the new one — for a type you
               already own, the card of that type. It goes to the bottom of its deck; a card a worker stands on cannot be given up. Your
@@ -534,6 +538,10 @@ export function RulesScreen() {
               <li>
                 <b>One per type:</b> you can only take a token of a type you neither hold as a token nor own as a card (Artifact, Technology or
                 Facility) <Rd n="RD-86" />.
+              </li>
+              <li>
+                <b>Discarded when you own the type:</b> as soon as you gain an Artifact, Technology or Facility of a type you hold a token for,
+                that token is discarded <Rd n="RD-103" />.
               </li>
               <li>Tokens are not cards: they score nothing and count for no Agenda or Achievement.</li>
               <li>Facility types only matter to <b>start</b> a Project; once started it develops without them.</li>
@@ -763,7 +771,7 @@ export function RulesScreen() {
                   ['Preferred / secondary / neutral', 'Who may use a spot and how strong it is (bold ring / thin ring / any worker).'],
                   ['Return track', 'The row of spots in your Lab where a profession’s workers wait.'],
                   ['Recalibrate ↺', 'Bring a board worker straight home instead of moving.'],
-                  ['Hand', 'Up to 5 reserved cards, played later at full cost.'],
+                  ['Hand', 'Up to 3 reserved cards, played later at full cost.'],
                   ['Token', 'Examination / License / Contract: stands in once for a missing type.'],
                   ['Basin', 'A pool of resources on a Past action that grows until someone takes it.'],
                 ] as const

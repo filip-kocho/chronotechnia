@@ -3,6 +3,7 @@ import { AGENDAS, ARTIFACTS, FACILITIES, MASTERIES, PROJECTS, TECHNOLOGIES } fro
 import { effectsText } from '../../components/cards/cardText';
 import { defaultTrTarget } from '../rules/config';
 import type { Effect } from '../types/cards';
+import { FACILITIES as FAC_ALL, PROJECTS as PRJ_ALL, TECHNOLOGIES as TEC_ALL } from '../data/cards';
 
 const lpOf = (es: Effect[]) => es.reduce((n, e) => n + (e.op === 'lp' ? e.amount : 0), 0);
 /** RD-101: the five Technology groups. */
@@ -119,5 +120,18 @@ describe('RD-101 Technology abilities in play', () => {
     const r = applyCommand(s, { type: 'USE_MASTERY', cardId: 'MAS-13' });
     expect(r.ok).toBe(true);
     if (r.ok) expect([r.state.players[0]!.inventory.tf, r.state.players[0]!.legacyPoints]).toEqual([0, 2]);
+  });
+});
+
+/** RD-103: card prices are three times the base (TF in a stage cost excepted). */
+describe('RD-103 tripled card prices', () => {
+  const sum = (p: Partial<Record<string, number>>) => ['materials', 'knowledge', 'credits', 'energy'].reduce((n, k) => n + (p[k] ?? 0), 0);
+  it('every Technology, Facility and Project stage resource cost is a multiple of 3', () => {
+    for (const t of TEC_ALL) expect(sum(t.cost) % 3).toBe(0);
+    for (const f of FAC_ALL) { expect(sum(f.cost) % 3).toBe(0); expect(sum(f.upgradeCost) % 3).toBe(0); }
+    for (const p of PRJ_ALL) for (const st of Object.values(p.stages)) expect(sum(st.cost) % 3).toBe(0);
+  });
+  it('TF in stage costs is not tripled', () => {
+    expect(Math.max(...PRJ_ALL.flatMap((p) => Object.values(p.stages).map((st) => st.cost.tf ?? 0)))).toBeLessThanOrEqual(2);
   });
 });

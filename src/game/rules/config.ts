@@ -123,6 +123,8 @@ export interface RuleConfig {
    * the number of workers.)
    */
   cardLimits: boolean;
+  /** RD-102: most Temporal Masteries a player may hold (part of the card limits). */
+  maxMasteries?: number;
   /**
    * RD-60 (designer ruling): every action is mandatory — a worker may only move to a spot whose action it can
    * carry out, and must carry it out (recruit, exchange, take a card). Off = the older optional actions.
@@ -229,8 +231,9 @@ export const DEFAULT_CONFIG: RuleConfig = {
   freeHandPlay: true, // RD-79
   typeTokens: true, // RD-81
   typeTokenCosts: { examine: 3, license: 4, contract: 5 }, // RD-85: 1/2/3/4, 2/3/4/5, 3/4/5/6 Credits by spot
-  handLimit: 5, // RD-58
+  handLimit: 3, // RD-103 (was 5, RD-58)
   cardLimits: true, // RD-90
+  maxMasteries: 5, // RD-102
   mandatoryActions: true,
   wheelLayout: 'random',
   recalibrate: true,

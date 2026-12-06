@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MASTERIES } from '../data/phase4Cards';
 import { ARTIFACTS, FACILITIES, PROJECTS, TECHNOLOGIES, getEnhancement } from '../data/cards';
 import { roomFor } from '../engine/CardLimits';
 import { createGame } from '../engine/GameEngine';
@@ -116,5 +117,30 @@ describe('RD-90 card limits', () => {
     s.config.cardLimits = false;
     s.players[0]!.assets.technologies = [techOf('energy', 0).id];
     expect(roomFor(s, 0, techOf('energy', 1).id).replace).toEqual([]);
+  });
+});
+
+/** RD-102: at most 5 Temporal Masteries; a 6th means giving one up — never one a Chronomancer stands on. */
+describe('RD-102 Mastery limit', () => {
+  const five = MASTERIES.slice(0, 5).map((m) => ({ id: m.id, charges: 1 }));
+  const sixth = MASTERIES[5]!.id;
+  it('up to 4 owned: room without giving one up', () => {
+    const s = game();
+    s.players[0]!.assets.masteries = five.slice(0, 4);
+    expect(roomFor(s, 0, sixth)).toEqual({ ok: true, replace: [], reason: null });
+  });
+  it('5 owned: the player may give up any of them', () => {
+    const s = game();
+    s.players[0]!.assets.masteries = five;
+    expect(roomFor(s, 0, sixth)).toEqual({ ok: true, replace: five.map((m) => m.id), reason: null });
+  });
+  it('a Mastery a Chronomancer stands on cannot be given up', () => {
+    const s = game();
+    s.players[0]!.assets.masteries = five;
+    const w = s.workers.find((x) => x.owner === 0)!;
+    w.location = { zone: 'lab-card', cardId: five[0]!.id };
+    expect(roomFor(s, 0, sixth).replace).not.toContain(five[0]!.id);
+    for (const m of five.slice(1)) s.workers.filter((x) => x.owner === 0 && x !== w)[five.indexOf(m) - 1]!.location = { zone: 'lab-card', cardId: m.id };
+    expect(roomFor(s, 0, sixth).ok).toBe(false);
   });
 });

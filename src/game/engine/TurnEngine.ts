@@ -6,6 +6,7 @@ import { applyTimelineAction, validateActionChoice } from './ActionEngine';
 import { playFromHand, resolveDecision } from './DecisionEngine';
 import { RuleError, applyEffects } from './EffectEngine';
 import { performCardOperation } from './LabCardEngine';
+import { discardRedundantTokens } from './ScientificDependencyEngine';
 import { getLegalMoves, noMoveReason, recalibrateOptions, sameTarget, type MoveOption } from './MovementEngine';
 import { collectBonusFor, deployBonusFor, exchangePrice, hasTfShield, masteryCapacityOf, returnBonusFor } from './PassiveEngine';
 import { addPiles, canAfford, collectSettled, depositFresh, emptyPile, formatPile, pileIsEmpty, pileOf, settleSlot, subtractResources } from './ResourceEngine';
@@ -133,6 +134,12 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
   if (state.status === 'finished') return { ok: false, error: 'The game is over.' };
   try {
     const result = applyCommandUnsafe(state, command);
+    // RD-103: once a player owns a card of a type, their token of that type is discarded.
+    if (result.ok) {
+      result.state.players.forEach((p, pi) => {
+        for (const text of discardRedundantTokens(p as PlayerState)) result.state.log.push({ turn: result.state.turnNumber, player: pi, kind: 'card', text });
+      });
+    }
     // Every applied command is recorded for deterministic replay (Phase 5).
     if (result.ok) result.state.history.push({ turn: state.turnNumber, player: state.currentPlayer, command: structuredClone(command) });
     return result;

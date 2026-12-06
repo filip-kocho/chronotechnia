@@ -4,7 +4,7 @@ import { getSpace } from '../data/board';
 import { startCardAction } from '../engine/DecisionEngine';
 import { acquireOffers, decisionOptions, playableFromHand, tokenPrice } from '../engine/DecisionEngine';
 import { applyTimelineAction, choiceKindFor, spotTokenDiscount, validateActionChoice } from '../engine/ActionEngine';
-import { missingRequirements } from '../engine/ScientificDependencyEngine';
+import { discardRedundantTokens, missingRequirements } from '../engine/ScientificDependencyEngine';
 import { applyAll, applyCommand } from '../engine/TurnEngine';
 import { createGame } from '../engine/GameEngine';
 import type { ActionChoice, Command, GameState } from '../types/game';
@@ -73,7 +73,7 @@ describe('RD-81 Licenses and Contracts', () => {
     expect(P(r.state, 0).assets.facilities.map((f) => f.id)).toContain(fac.id);
   });
 
-  it('an owned type is used before a License (the token is kept)', () => {
+  it('an owned type is used before a License — and RD-103 discards a License of a type already owned', () => {
     const s = tokenGame();
     const fac = FACILITIES.find((f) => f.requires.length === 1)!;
     const p = P(s, 0);
@@ -82,7 +82,8 @@ describe('RD-81 Licenses and Contracts', () => {
     p.assets.hand = [{ id: fac.id, discount: 0 }];
     p.inventory = { materials: 20, knowledge: 20, credits: 20, energy: 20, tf: 0 };
     const r = applyCommand(s, { type: 'PLAY_FROM_HAND', cardId: fac.id });
-    expect(r.ok && P(r.state, 0).assets.licenses).toEqual([fac.requires[0]]);
+    expect(r.ok && P(r.state, 0).assets.licenses).toEqual([]);
+    expect(r.ok && r.state.log.some((l) => /License discarded/.test(l.text))).toBe(true);
   });
 
   it('Contracts start a Project; it then develops without owning the Facility types', () => {
@@ -238,5 +239,27 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     if (!r.ok) return;
     expect(P(r.state, 0).assets.examinations).toEqual([]);
     expect(P(r.state, 0).assets.technologies).toContain(tech.id);
+  });
+});
+
+/** RD-103: a token goes as soon as its holder owns a card of that type. */
+describe('RD-103 tokens of owned types are discarded', () => {
+  it('Examination / License / Contract of an owned type go; others stay', () => {
+    const s = tokenGame();
+    const p = P(s, 0);
+    const art = ARTIFACTS[0]!;
+    const tech = TECHNOLOGIES[0]!;
+    const fac = FACILITIES[0]!;
+    const otherArt = ARTIFACTS.find((a) => a.type !== art.type)!.type;
+    p.assets.examinations = [art.type, otherArt];
+    p.assets.licenses = [tech.type];
+    p.assets.contracts = [fac.type];
+    p.assets.artifacts = [art.id];
+    p.assets.technologies = [tech.id];
+    p.assets.facilities = [{ id: fac.id, level: 1 }];
+    expect(discardRedundantTokens(p)).toHaveLength(3);
+    expect(p.assets.examinations).toEqual([otherArt]);
+    expect(p.assets.licenses).toEqual([]);
+    expect(p.assets.contracts).toEqual([]);
   });
 });

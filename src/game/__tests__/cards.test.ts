@@ -144,7 +144,7 @@ function atInstitute(profession: string, space: string, setup?: (s: GameState) =
 describe('M1 Research Institute (Technology market)', () => {
   it('offers the market; illegal without prerequisites; legal and discounted once Artifacts are owned', () => {
     const s = atInstitute('engineer', 'M1.1', (g) => {
-      g.players[0]!.inventory = { materials: 9, knowledge: 9, credits: 9, energy: 9, tf: 0 };
+      g.players[0]!.inventory = { materials: 30, knowledge: 30, credits: 30, energy: 30, tf: 0 };
     });
     expect(s.turn.pending!.options).toEqual(s.supply.technologyMarket);
     expect(s.turn.pending!.discount).toBe(2); // preferred
@@ -207,8 +207,11 @@ describe('Lab card worker spots', () => {
   });
 
   it('Architect can operate or upgrade; Level II enables the advanced passive', () => {
-    const fac = FACILITIES.find((f) => f.name === 'Salvage Yard')!; // L1 +3M, upgrade 2M 1C, advanced +1M on P3
-    let s = returning('architect', (g) => g.players[0]!.assets.facilities.push({ id: fac.id, level: 1 }));
+    const fac = FACILITIES.find((f) => f.name === 'Salvage Yard')!; // L1 +3M, upgrade 6M 3C (RD-103: ×3), advanced +1M on P3
+    let s = returning('architect', (g) => {
+      g.players[0]!.assets.facilities.push({ id: fac.id, level: 1 });
+      g.players[0]!.inventory = { materials: 6, knowledge: 0, credits: 4, energy: 0, tf: 0 };
+    });
     const modes = getLegalMoves(s).filter((m) => m.to.zone === 'lab-card').map((m) => (m.to as { mode: string }).mode);
     expect(modes.sort()).toEqual(['operate', 'upgrade']);
     s = applyAll(s, [{ type: 'MOVE_WORKER', workerId: 'p0-architect-1', to: { zone: 'lab-card', cardId: fac.id, mode: 'upgrade' } }]);
@@ -220,13 +223,16 @@ describe('Lab card worker spots', () => {
     const proj = PROJECTS.find((p) => p.requires.length === 1)!;
     const fac = FACILITIES.find((f) => f.type === proj.requires[0])!;
     // Without the Facility: a started Project still develops (RD-81).
-    const blocked = returning('scientist', (g) => g.players[0]!.assets.projects.push({ id: proj.id, stage: 1 }));
+    const blocked = returning('scientist', (g) => {
+      g.players[0]!.assets.projects.push({ id: proj.id, stage: 1 });
+      g.players[0]!.inventory = { materials: 30, knowledge: 30, credits: 30, energy: 30, tf: 0 }; // RD-103: stage costs ×3
+    });
     expect(getLegalMoves(blocked).some((m) => m.to.zone === 'lab-card')).toBe(true); // RD-81: started is enough
 
     let s = returning('scientist', (g) => {
       g.players[0]!.assets.projects.push({ id: proj.id, stage: 3 });
       g.players[0]!.assets.facilities.push({ id: fac.id, level: 1 });
-      g.players[0]!.inventory = { materials: 9, knowledge: 9, credits: 9, energy: 9, tf: 0 };
+      g.players[0]!.inventory = { materials: 30, knowledge: 30, credits: 30, energy: 30, tf: 0 };
     });
     s = applyAll(s, [{ type: 'MOVE_WORKER', workerId: 'p0-scientist-1', to: { zone: 'lab-card', cardId: proj.id, mode: 'operate' } }]);
     expect(P(s, 0).assets.projects[0]!.stage).toBe(4);
@@ -405,7 +411,7 @@ describe('RD-55 open market cards', () => {
 
   it('refreshing during an M1 decision offers the new cards', () => {
     const s = atInstitute('engineer', 'M1.1', (g) => {
-      g.players[0]!.inventory = { materials: 9, knowledge: 9, credits: 9, energy: 9, tf: 0 };
+      g.players[0]!.inventory = { materials: 30, knowledge: 30, credits: 30, energy: 30, tf: 0 };
     });
     const r = applyCommand(s, { type: 'REFRESH_MARKET', market: 'technology' });
     expect(r.ok).toBe(true);

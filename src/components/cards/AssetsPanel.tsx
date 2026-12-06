@@ -127,6 +127,7 @@ export function AssetsPanel({
     if (category === 'agenda') return { cap: agendaLimitOf(game, playerIndex), why: 'to take another, choose one to return to the deck' };
     if (category === 'achievement') return { cap: game.config.maxAchievements ?? 5, why: 'no more Achievements can be scored' };
     if (!game.config.cardLimits) return null;
+    if (category === 'mastery') return { cap: game.config.maxMasteries ?? 5, why: 'to take another, give one up (RD-102)' };
     const noun: Partial<Record<AnyCategory, string>> = { artifact: 'Artifact', technology: 'Technology', facility: 'Facility', project: 'Project' };
     const n = noun[category];
     return n ? { cap: TYPES_PER_CATEGORY, why: `one ${n} of each type` } : null;

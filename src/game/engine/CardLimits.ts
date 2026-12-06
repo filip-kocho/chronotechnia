@@ -12,6 +12,8 @@ import { occupiedCards } from './LabCardEngine';
  *  • To take a card of a type the player already owns, they give up the owned one (or do not take the new card).
  *    The given-up card goes to the bottom of its deck. A card with a worker on it cannot be given up.
  *  • The other limits stay: 5 hand cards (RD-58 / RD-93), 5 Agendas and 5 Achievements (RD-94).
+ *  • RD-102 (designer ruling 2026-12-06): at most 5 Temporal Masteries. To take another the player gives up one of
+ *    theirs (not one a Chronomancer stands on) or leaves the new one.
  */
 export type LimitedCategory = 'artifact' | 'technology' | 'facility' | 'project';
 
@@ -48,6 +50,7 @@ const OK: Room = { ok: true, replace: [], reason: null };
 export function roomFor(state: GameState, pi: number, cardId: string): Room {
   if (!state.config.cardLimits) return OK;
   const card = getCard(cardId);
+  if (card.category === 'mastery') return masteryRoom(state, pi, cardId);
   if (!LIMITED.has(card.category)) return OK;
   const category = card.category as LimitedCategory;
   const player = state.players[pi] as PlayerState;
@@ -58,6 +61,17 @@ export function roomFor(state: GameState, pi: number, cardId: string): Room {
   const free = sameType.filter((id) => !busy.has(id));
   if (free.length) return { ok: true, replace: free, reason: null };
   return { ok: false, replace: [], reason: `You own ${getCard(sameType[0]!).name} of this type and a worker is on it` };
+}
+
+/** RD-102: the Mastery limit (config.maxMasteries, default 5). */
+function masteryRoom(state: GameState, pi: number, cardId: string): Room {
+  const owned = (state.players[pi] as PlayerState).assets.masteries.map((m) => m.id).filter((id) => id !== cardId);
+  const cap = state.config.maxMasteries ?? 5;
+  if (owned.length < cap) return OK;
+  const busy = occupiedCards(state);
+  const free = owned.filter((id) => !busy.has(id));
+  if (free.length) return { ok: true, replace: free, reason: null };
+  return { ok: false, replace: [], reason: `Mastery limit ${cap} reached and Chronomancers are on all of them` };
 }
 
 /** Give up an owned card: it leaves the laboratory for the bottom of its deck. Returns a log fragment. */

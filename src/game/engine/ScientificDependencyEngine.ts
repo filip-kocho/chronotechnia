@@ -54,6 +54,29 @@ export function spendTokens(player: PlayerState, card: TechnologyCard | Facility
   return spent;
 }
 
+/**
+ * RD-103: a type token is discarded as soon as its holder owns a card of that type — an Artifact (Examination),
+ * Technology (License) or Facility (Contract). Returns a log line per discarded token.
+ */
+export function discardRedundantTokens(player: PlayerState): string[] {
+  const out: string[] = [];
+  const pools = [
+    ['examinations', 'artifact', 'Examination'],
+    ['licenses', 'technology', 'License'],
+    ['contracts', 'facility', 'Contract'],
+  ] as const;
+  for (const [key, category, name] of pools) {
+    const pool = player.assets[key] as string[] | undefined;
+    if (!pool?.length) continue;
+    const owned = ownedTypes(player, category);
+    const gone = pool.filter((t) => owned.has(t));
+    if (!gone.length) continue;
+    player.assets[key] = pool.filter((t) => !owned.has(t)) as never;
+    out.push(`${name}${gone.length > 1 ? 's' : ''} discarded (${gone.join(', ')}): a card of that type is now owned`);
+  }
+  return out;
+}
+
 export const meetsRequirements = (player: PlayerState, card: TechnologyCard | FacilityCard | ProjectCard) =>
   missingRequirements(player, card).length === 0;
 

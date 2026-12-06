@@ -21,6 +21,8 @@ function broken(s: GameState): string[] {
     typesUnique(a.projects.map((x) => x.id), 'Projects');
     // RD-94: at most 5 Agendas. (RD-99: no card limit depends on the number of workers.)
     if (a.agendas.length > agendaLimitOf(s, pi)) out.push(`P${pi}: ${a.agendas.length} Agendas`);
+    // RD-102: at most 5 Temporal Masteries.
+    if (a.masteries.length > (s.config.maxMasteries ?? 5)) out.push(`P${pi}: ${a.masteries.length} Masteries`);
   });
   return out;
 }

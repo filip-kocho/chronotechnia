@@ -121,7 +121,18 @@ const TECH_ACCENT: Record<TechnologyType, keyof PileSpec> = {
 function techCost(type: TechnologyType, tier: 1 | 2 | 3): PileSpec {
   const accent = TECH_ACCENT[type];
   const base: PileSpec = tier === 1 ? { knowledge: 2 } : tier === 2 ? { knowledge: 3, energy: 1 } : { knowledge: 4, energy: 1 };
-  return { ...base, [accent]: (base[accent] ?? 0) + (tier === 3 ? 2 : 1) };
+  return cardCost({ ...base, [accent]: (base[accent] ?? 0) + (tier === 3 ? 2 : 1) });
+}
+
+/**
+ * RD-103 (designer request 2026-12-06, under test): card prices are tripled — a Technology's research cost, a
+ * Facility's build and upgrade costs and every Project stage cost. Only resources: TF in a stage cost is unchanged.
+ */
+export const CARD_COST_FACTOR = 3;
+function cardCost(p: PileSpec): PileSpec {
+  const out: PileSpec = {};
+  for (const [k, v] of Object.entries(p) as [keyof PileSpec, number][]) out[k] = k === 'tf' ? v : v * CARD_COST_FACTOR;
+  return out;
 }
 
 type TechSpec = [name: string, flavor: string, learned: Passive, activation: Operation];
@@ -267,11 +278,11 @@ export const FACILITIES: FacilityCard[] = FACILITY_TYPES.flatMap((type, ti) =>
     name,
     flavor,
     requires: FACILITY_REQUIRES[type][k]!.map((i) => TECHNOLOGY_TYPES[i]!),
-    cost: FACILITY_COST[tierOf(k)],
+    cost: cardCost(FACILITY_COST[tierOf(k)]),
     // RD-100: LP for 1 / 2 / 3 required Technologies — operating Level I 1 / 2 / 3, upgrading 1 / 2 / 3,
     // operating Level II 3 / 4 / 5.
     level1: { ...level1, effects: [...level1.effects, { op: 'lp' as const, amount: tierOf(k) }] },
-    upgradeCost: UPGRADE_COST[tierOf(k)],
+    upgradeCost: cardCost(UPGRADE_COST[tierOf(k)]),
     upgradeEffects: [{ op: 'lp' as const, amount: tierOf(k) }],
     level2: { ...level2, effects: [...level2.effects, { op: 'lp' as const, amount: tierOf(k) + 2 }] },
     advanced,
@@ -377,7 +388,7 @@ const PROJECT_NAMES: Record<ProjectType, [string, string][]> = {
 export const PROJECTS: ProjectCard[] = PROJECT_TYPES.flatMap((type, ti) =>
   PROJECT_NAMES[type].map(([name, flavor], k) => {
     const tier = tierOf(k);
-    const [research, implementation, completion] = STAGE_COST[type][tier];
+    const [research, implementation, completion] = STAGE_COST[type][tier].map(cardCost) as [PileSpec, PileSpec, PileSpec];
     const [lp1, lp2, lp3] = STAGE_LP[tier];
     return {
       id: id('PRJ', ti * 6 + k + 1),

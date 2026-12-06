@@ -40,9 +40,9 @@ const ownArtifactsFor = (s: GameState, techId: string) => {
 };
 
 describe('RD-58 build, reserve or build from hand', () => {
-  it('defaults: card hand on, hand limit 5', () => {
+  it('defaults: card hand on, hand limit 3 (RD-103)', () => {
     const s = createGame({ seed: 1, players: [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }] });
-    expect(s.config).toMatchObject({ cardHand: true, handLimit: 5 });
+    expect(s.config).toMatchObject({ cardHand: true, handLimit: 3 });
   });
 
   it('each market card can be built now (with the spot discount) or reserved for free', () => {
