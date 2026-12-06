@@ -135,8 +135,8 @@ function ExamineChoice({ game, space, spec, ready, onConfirm }: {
 
 /**
  * RD-86: Material Recovery spots 1–4 — gain Materials, or Acquisition: give up a Technology / Facility / Project
- * (hand) for an Examination / License / Contract of every type it requires that you have no card of in play
- * (RD-104), plus 3/2/1/0 Credits. Each card button shows the tokens it gives.
+ * (hand) for an Examination / License / Contract of every type it requires that you neither hold as a token nor
+ * have in play (RD-106), plus 3/2/1/0 Credits. Each card button shows the tokens it gives.
  */
 function AcquireChoice({ game, space, spec, ready, onConfirm }: {
   game: GameState; space: WorkerSpaceDef; spec: 'preferred' | 'secondary' | 'neutral'; ready: boolean; onConfirm: (choice?: ActionChoice) => void;

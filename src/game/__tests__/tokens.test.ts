@@ -148,27 +148,32 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     expect(P(use(s, 'P4.2'), 0).inventory.knowledge).toBeGreaterThan(before);
   });
 
-  it('RD-104: holding a token does not block another of that type; a card of that type in play does', () => {
+  it('RD-106: one token per type — a held token or a card of that type in play blocks another', () => {
     const s = tokenGame();
     P(s, 0).assets.examinations = ['relics'];
-    expect(P(use(s, 'P4.1', { kind: 'examine', type: 'relics' }), 0).assets.examinations).toEqual(['relics', 'relics']);
+    expect(() => use(s, 'P4.1', { kind: 'examine', type: 'relics' })).toThrow(/one per type/);
+    expect(P(use(s, 'P4.1', { kind: 'examine', type: 'tools' }), 0).assets.examinations).toEqual(['relics', 'tools']);
     const owned = tokenGame();
     P(owned, 0).assets.artifacts = [ARTIFACTS.find((x) => x.type === 'relics')!.id];
     expect(() => use(owned, 'P4.1', { kind: 'examine', type: 'relics' })).toThrow(/Already owns/);
     // The same rule at the M1 market.
     const m = atInstitute('M1.3');
     P(m, 0).assets.licenses = ['energy'];
+    expect(decisionOptions(m).find((o) => o.how === 'license' && o.cardId === 'energy')!.legal).toBe(false);
+    P(m, 0).assets.licenses = [];
     expect(decisionOptions(m).find((o) => o.how === 'license' && o.cardId === 'energy')!.legal).toBe(true);
     P(m, 0).assets.technologies = [TECHNOLOGIES.find((x) => x.type === 'energy')!.id];
     expect(decisionOptions(m).find((o) => o.how === 'license' && o.cardId === 'energy')!.legal).toBe(false);
   });
 
-  it('RD-104 Acquisition: a hand card can always be given up — no token for a type in play', () => {
+  it('RD-104 / RD-106 Acquisition: a hand card can always be given up — no token for a type held or in play', () => {
     const s = tokenGame();
     const fac = FACILITIES.find((f) => f.requires.length === 1)!;
     P(s, 0).assets.hand = [{ id: fac.id, discount: 0 }];
-    P(s, 0).assets.licenses = [fac.requires[0]!]; // already holds that License: still gets another
     expect(acquireOffers(s, 0)[0]).toMatchObject({ legal: true, types: [fac.requires[0]] });
+    P(s, 0).assets.licenses = [fac.requires[0]!]; // already holds that License: no second one, still legal
+    expect(acquireOffers(s, 0)[0]).toMatchObject({ legal: true, types: [] });
+    P(s, 0).assets.licenses = [];
     P(s, 0).assets.technologies = [TECHNOLOGIES.find((x) => x.type === fac.requires[0])!.id]; // type in play: no token
     expect(acquireOffers(s, 0)[0]).toMatchObject({ legal: true, types: [] });
   });
@@ -187,7 +192,7 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     expect(P(use(s, 'P3.4', { kind: 'acquire', cardId: 'PRJ-17', from: 'hand' }), 0).inventory.credits).toBe(10);
   });
 
-  it('RD-86 Acquisition: Technologies give Examinations, Facilities Licenses; RD-104: held tokens are taken again, types in play skipped', () => {
+  it('RD-86 Acquisition: Technologies give Examinations, Facilities Licenses; held tokens and types in play are skipped (RD-106)', () => {
     const s = tokenGame();
     const tech = TECHNOLOGIES.find((x) => x.requires.length === 2)!;
     const fac = FACILITIES.find((x) => x.requires.length === 2)!;
@@ -195,7 +200,7 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     P(s, 0).assets.examinations = [tech.requires[0]!];
     const d = use(s, 'P3.1', { kind: 'acquire', cardId: tech.id, from: 'hand' });
     expect(P(d, 0).assets.hand).toEqual([]);
-    expect(P(d, 0).assets.examinations).toEqual([tech.requires[0], tech.requires[0], tech.requires[1]]);
+    expect(P(d, 0).assets.examinations).toEqual([tech.requires[0], tech.requires[1]]);
     expect(d.supply.technologyDeck.at(-1)).toBe(tech.id);
     P(s, 0).assets.hand = [{ id: fac.id, discount: 0 }];
     // Types of owned Technologies are skipped too.
@@ -277,5 +282,17 @@ describe('RD-103 tokens of owned types are discarded', () => {
     expect(p.assets.examinations).toEqual([otherArt]);
     expect(p.assets.licenses).toEqual([]);
     expect(p.assets.contracts).toEqual([]);
+  });
+});
+
+/** RD-106: a game saved while duplicates were possible loses the extra token at the next command. */
+describe('RD-106 duplicate tokens are cleaned up', () => {
+  it('a second token of one type is discarded', () => {
+    const s = tokenGame();
+    const p = P(s, 0);
+    p.assets.licenses = ['energy', 'energy', 'medicine'];
+    p.assets.technologies = [];
+    expect(discardRedundantTokens(p)).toHaveLength(1);
+    expect(p.assets.licenses).toEqual(['energy', 'medicine']);
   });
 });

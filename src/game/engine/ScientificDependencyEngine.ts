@@ -69,10 +69,11 @@ export function discardRedundantTokens(player: PlayerState): string[] {
     const pool = player.assets[key] as string[] | undefined;
     if (!pool?.length) continue;
     const owned = ownedTypes(player, category);
-    const gone = pool.filter((t) => owned.has(t));
+    // RD-106: one token per type — a second of the same type (possible in games saved under RD-104) goes too.
+    const gone = pool.filter((t, i) => owned.has(t) || pool.indexOf(t) !== i);
     if (!gone.length) continue;
-    player.assets[key] = pool.filter((t) => !owned.has(t)) as never;
-    out.push(`${name}${gone.length > 1 ? 's' : ''} discarded (${gone.join(', ')}): a card of that type is now owned`);
+    player.assets[key] = pool.filter((t, i) => !owned.has(t) && pool.indexOf(t) === i) as never;
+    out.push(`${name}${gone.length > 1 ? 's' : ''} discarded (${gone.join(', ')}): a card of that type is in play, or a token of it is already held`);
   }
   return out;
 }

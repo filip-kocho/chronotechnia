@@ -475,7 +475,6 @@ export function tokenChoices(state: GameState, m: MoveOption): ActionChoice[] {
     contract: ownedTypes(p, "facility"),
   };
   const useful = (how: TokenHow) =>
-    // RD-104 allows a second token of a type; the bot does not buy one it already holds.
     TOKEN_TYPES[how].filter((t) => wanted[how].has(t) && !owned[how].has(t) && !tokenBlocked(p, how, t) && !tokensOf(p, how).includes(t));
   if (kind === "examine") {
     const price = tokenPrice(state, "examine", spotTokenDiscount(getSpace(m.to.spaceId)));
