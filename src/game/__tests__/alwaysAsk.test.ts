@@ -81,3 +81,50 @@ describe('RD-96 the player always decides what to give up', () => {
     expect(s.supply.artifactDeck.at(-1)).toBe(art);
   });
 });
+
+/** Bug report 2026-12-06: paying a tile by discarding a card or a worker did nothing. End to end, through MOVE_WORKER. */
+describe('Enhancement tiles paid with a discard (DC / DW), through a real move', () => {
+  const setupReturning = async () => {
+    const { placeWorker } = await import('./helpers');
+    const { applyAll } = await import('../engine/TurnEngine');
+    const s = setupGame();
+    placeWorker(s, 'p0-explorer-1', 'F2.1');
+    P(s, 0).inventory = { materials: 9, knowledge: 9, credits: 9, energy: 9, tf: 0 };
+    return { s, applyAll };
+  };
+
+  it('DC: discarding the chosen Artifact installs the tile', async () => {
+    const { s, applyAll } = await setupReturning();
+    const { getLegalMoves } = await import('../engine/MovementEngine');
+    const dc = ENHANCEMENTS.find((e) => e.discard === 'card')!;
+    s.supply.enhancementMarket = [dc.id];
+    const art = ARTIFACTS[0]!.id;
+    P(s, 0).assets.artifacts = [art];
+    const r = applyAll(s, [{ type: 'ROTATE', mechanism: 'gate', direction: 'cw', notches: 1 }]);
+    const move = getLegalMoves(r).find((m) => m.to.zone === 'lab-card' && m.to.cardId === dc.id && m.to.discard === art)!;
+    expect(move).toBeDefined();
+    const done = applyCommand(r, { type: 'MOVE_WORKER', workerId: move.workerId, to: move.to });
+    expect(done.ok).toBe(true);
+    if (!done.ok) return;
+    const wheel = P(done.state, 0)[dc.type === 'gate' ? 'gateWheel' : 'professionWheel'];
+    expect(wheel.enhancements).toContain(dc.id);
+    expect(P(done.state, 0).assets.artifacts).toEqual([]);
+  });
+
+  it('DW: discarding the chosen worker installs the tile', async () => {
+    const { s, applyAll } = await setupReturning();
+    const { getLegalMoves } = await import('../engine/MovementEngine');
+    const dw = ENHANCEMENTS.find((e) => e.discard === 'worker')!;
+    s.supply.enhancementMarket = [dw.id];
+    const r = applyAll(s, [{ type: 'ROTATE', mechanism: 'gate', direction: 'cw', notches: 1 }]);
+    const move = getLegalMoves(r).find((m) => m.to.zone === 'lab-card' && m.to.cardId === dw.id && !!m.to.discard)!;
+    expect(move).toBeDefined();
+    const gone = (move.to as { discard: string }).discard;
+    const done = applyCommand(r, { type: 'MOVE_WORKER', workerId: move.workerId, to: move.to });
+    expect(done.ok).toBe(true);
+    if (!done.ok) return;
+    expect(done.state.workers.some((w) => w.id === gone)).toBe(false);
+    const wheel = P(done.state, 0)[dw.type === 'gate' ? 'gateWheel' : 'professionWheel'];
+    expect(wheel.enhancements).toContain(dw.id);
+  });
+});

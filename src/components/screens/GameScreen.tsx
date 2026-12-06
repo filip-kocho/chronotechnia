@@ -111,7 +111,8 @@ export function GameScreen({ game }: { game: GameState }) {
         const same = relevant.filter(
           (x) => x.to.zone === 'lab-card' && m.to.zone === 'lab-card' && x.to.cardId === m.to.cardId && x.to.mode === m.to.mode && x.to.sector === m.to.sector,
         );
-        if (same.length > 1) return fail('Several workers can take that card: select one first.');
+        // A DC / DW tile has one move per discard choice (RD-96): only several *workers* need a selection first.
+        if (new Set(same.map((x) => x.workerId)).size > 1) return fail('Several workers can take that card: select one first.');
         go(m);
       },
     };

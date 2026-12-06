@@ -436,7 +436,7 @@ function InstallPanel({
   const [picking, setPicking] = useState<MoveOption[] | null>(null);
   const discardLabel = (d: string) => {
     const w = game.workers.find((x) => x.id === d);
-    return w ? `a ${PROFESSION_LABEL[w.profession]}` : getCard(d).name;
+    return w ? `${/^[AEIOU]/.test(PROFESSION_LABEL[w.profession]) ? "an" : "a"} ${PROFESSION_LABEL[w.profession]}` : getCard(d).name;
   };
   const pickTile = picking ? getEnhancement((picking[0]!.to as { cardId: string }).cardId) : null;
   return (

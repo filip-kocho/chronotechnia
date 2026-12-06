@@ -208,7 +208,10 @@ function installExtras(draft: GameState, explorer: Worker, card: EnhancementCard
   if (card.discard === 'card') {
     // RD-96: the card the player chose — a hand card or an owned Artifact (to the bottom of its deck).
     if ((player.assets.hand ?? []).some((h) => h.id === choice)) parts.push(discardHandCard(draft, explorer.owner, choice!));
-    else parts.push(`discarded Artifact ${getCard(choice!).name} (${giveUpCard(draft, explorer.owner, choice!)})`);
+    else {
+      giveUpCard(draft, explorer.owner, choice!);
+      parts.push(`discarded Artifact ${getCard(choice!).name} (to the bottom of its deck)`);
+    }
   }
   if (card.discard === 'worker') {
     const idx = draft.workers.findIndex((w) => w.id === choice);
