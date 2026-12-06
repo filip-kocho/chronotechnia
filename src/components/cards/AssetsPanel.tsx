@@ -6,8 +6,7 @@ import { achievementsOf, agendaScore } from '../../game/engine/ObjectiveEngine';
 import { formatPile } from '../../game/engine/ResourceEngine';
 import { activePassives } from '../../game/engine/PassiveEngine';
 import { playableFromHand } from '../../game/engine/DecisionEngine';
-import { cardCap, LIMIT_PROFESSION, roomFor, type LimitedCategory } from '../../game/engine/CardLimits';
-import { ARTIFACT_TYPES } from '../../game/types/cards';
+import { roomFor, TYPES_PER_CATEGORY } from '../../game/engine/CardLimits';
 import { GiveUpChooser, swapNote } from './GiveUpChooser';
 import { useGameStore } from '../../game/state/gameStore';
 import type { AnyCategory } from '../../game/types/cards';
@@ -121,21 +120,15 @@ export function AssetsPanel({
     );
   };
 
-  /** RD-90: how many cards of this category the player may own (one per type; no more than the matching workers). */
+  /** RD-90 / RD-99: how many cards of this category the player may own (one per type, 5 types). */
   const limitOf = (category: AnyCategory): { cap: number; why: string } | null => {
     // RD-94: at most 5 private Agendas and 5 scored Achievements.
-    if (category === 'agenda') return { cap: game.config.maxActiveAgendas, why: 'a new Agenda replaces your oldest' };
+    if (category === 'agenda') return { cap: game.config.maxActiveAgendas, why: 'to take another, choose one to return to the deck' };
     if (category === 'achievement') return { cap: game.config.maxAchievements ?? 5, why: 'no more Achievements can be scored' };
     if (!game.config.cardLimits) return null;
-    if (category === 'artifact') return { cap: ARTIFACT_TYPES.length, why: 'one Artifact of each type' };
-    if (category === 'enhancement') {
-      const n = game.workers.filter((w) => w.owner === playerIndex && w.profession === 'explorer').length;
-      return { cap: n, why: `no more installed Enhancements than Explorers (${n})` };
-    }
-    if (!(category in LIMIT_PROFESSION)) return null;
-    const cat = category as Exclude<LimitedCategory, 'artifact'>;
-    const prof = PROFESSION_LABEL[LIMIT_PROFESSION[cat]];
-    return { cap: cardCap(game, playerIndex, cat), why: `${cat === 'mastery' ? '' : 'one of each type, and '}no more than your ${prof}s` };
+    const noun: Partial<Record<AnyCategory, string>> = { artifact: 'Artifact', technology: 'Technology', facility: 'Facility', project: 'Project' };
+    const n = noun[category];
+    return n ? { cap: TYPES_PER_CATEGORY, why: `one ${n} of each type` } : null;
   };
   const section = (category: AnyCategory, title: string, count: number, children: React.ReactNode) => {
     const Icon = CATEGORY_ICON[category];
@@ -146,7 +139,7 @@ export function AssetsPanel({
         <h4
           className="mb-1 flex items-center gap-1 text-[11px] uppercase tracking-[0.2em]"
           style={{ color: CATEGORY_COLOR[category] }}
-          title={limit ? `${title} — limit ${limit.cap}: ${limit.why} (${category === 'agenda' || category === 'achievement' ? 'RD-94' : 'RD-90'})` : title}
+          title={limit ? `${title} — limit ${limit.cap}: ${limit.why} (${category === 'agenda' || category === 'achievement' ? 'RD-94' : 'RD-90, RD-99'})` : title}
         >
           <Icon size={13} />{' '}
           <span className={full ? 'text-amber-300' : 'text-slate-500'}>

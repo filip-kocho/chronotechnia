@@ -5,27 +5,20 @@ import { RuleError } from './EffectEngine';
 import { occupiedCards } from './LabCardEngine';
 
 /**
- * RD-90 (designer ruling 2026-12-05): card limits.
- *  • A player owns at most ONE card of each type of Artifact, Technology, Facility and Project.
- *  • A player owns no more Technologies than Engineers, Facilities than Architects, Projects (finished or not)
- *    than Scientists, Masteries than Chronomancers, and installed Wheel Enhancements than Explorers.
- *  • To take a card beyond a limit the player gives up one they own — the card of the same type if there is one,
- *    otherwise one of their choice. The given-up card goes to the bottom of its deck. A card with a worker on it
- *    cannot be given up. The hand (5 cards, RD-58) is not limited by type.
+ * RD-90 / RD-99 (designer rulings 2026-12-05 / 2026-12-06): card limits.
+ *  • A player owns at most ONE card of each type of Artifact, Technology, Facility and Project (5 types each).
+ *  • RD-99: there is no longer any limit tied to the number of workers (Technologies / Engineers, Facilities /
+ *    Architects, Projects / Scientists, Masteries / Chronomancers, Enhancements / Explorers are all gone).
+ *  • To take a card of a type the player already owns, they give up the owned one (or do not take the new card).
+ *    The given-up card goes to the bottom of its deck. A card with a worker on it cannot be given up.
+ *  • The other limits stay: 5 hand cards (RD-58 / RD-93), 5 Agendas and 5 Achievements (RD-94).
  */
-export type LimitedCategory = 'artifact' | 'technology' | 'facility' | 'project' | 'mastery';
+export type LimitedCategory = 'artifact' | 'technology' | 'facility' | 'project';
 
-export const LIMIT_PROFESSION: Record<Exclude<LimitedCategory, 'artifact'>, Profession> = {
-  technology: 'engineer',
-  facility: 'architect',
-  project: 'scientist',
-  mastery: 'chronomancer',
-};
+const LIMITED = new Set<string>(['artifact', 'technology', 'facility', 'project']);
 
-const LIMITED = new Set<string>(['artifact', 'technology', 'facility', 'project', 'mastery']);
-
-export const workerCount = (state: GameState, pi: number, profession: Profession) =>
-  state.workers.filter((w) => w.owner === pi && w.profession === profession).length;
+/** Types per limited category: the most cards of it a player can own. */
+export const TYPES_PER_CATEGORY = 5;
 
 /** Card ids the player owns in a category. */
 export function ownedOf(player: PlayerState, category: LimitedCategory): string[] {
@@ -39,19 +32,7 @@ export function ownedOf(player: PlayerState, category: LimitedCategory): string[
       return a.facilities.map((f) => f.id);
     case 'project':
       return a.projects.map((p) => p.id);
-    case 'mastery':
-      return a.masteries.map((m) => m.id);
   }
-}
-
-/** How many cards of a category the player may own (Artifacts: one per type only). */
-export function cardCap(state: GameState, pi: number, category: LimitedCategory): number {
-  return category === 'artifact' ? Infinity : workerCount(state, pi, LIMIT_PROFESSION[category]);
-}
-
-/** Installed Wheel Enhancements (RD-90: no more than Explorers). */
-export function installedEnhancements(player: PlayerState): number {
-  return [...player.gateWheel.enhancements, ...player.professionWheel.enhancements].filter(Boolean).length;
 }
 
 export interface Room {
@@ -71,19 +52,12 @@ export function roomFor(state: GameState, pi: number, cardId: string): Room {
   const category = card.category as LimitedCategory;
   const player = state.players[pi] as PlayerState;
   const owned = ownedOf(player, category).filter((id) => id !== cardId);
-  const sameType = category === 'mastery' ? [] : owned.filter((id) => (getCard(id) as { type: string }).type === (card as { type: string }).type);
-  const cap = cardCap(state, pi, category);
-  let candidates: string[];
-  if (sameType.length) candidates = sameType;
-  else if (owned.length >= cap) candidates = owned;
-  else return OK;
+  const sameType = owned.filter((id) => (getCard(id) as { type: string }).type === (card as { type: string }).type);
+  if (!sameType.length) return OK;
   const busy = occupiedCards(state);
-  const free = candidates.filter((id) => !busy.has(id));
+  const free = sameType.filter((id) => !busy.has(id));
   if (free.length) return { ok: true, replace: free, reason: null };
-  const noun = category === 'mastery' ? 'Masteries' : `${category === 'technology' ? 'Technologie' : category[0]!.toUpperCase() + category.slice(1)}s`;
-  if (sameType.length) return { ok: false, replace: [], reason: `You own ${getCard(sameType[0]!).name} of this type and a worker is on it` };
-  if (cap === 0) return { ok: false, replace: [], reason: `No ${LIMIT_PROFESSION[category as keyof typeof LIMIT_PROFESSION]}: you cannot own ${noun}` };
-  return { ok: false, replace: [], reason: `${noun} limit ${cap} reached and workers are on all of them` };
+  return { ok: false, replace: [], reason: `You own ${getCard(sameType[0]!).name} of this type and a worker is on it` };
 }
 
 /** Give up an owned card: it leaves the laboratory for the bottom of its deck. Returns a log fragment. */
@@ -149,21 +123,14 @@ export function discardHandCard(draft: GameState, pi: number, cardId: string): s
 
 /**
  * RD-96: the workers a player may choose to discard (an Enhancement's DW cost) — one per profession, in the Lab,
- * never the paying Explorer, and never one whose loss would leave more cards than the RD-90 limits allow.
+ * never the paying Explorer. (RD-99: no card limit depends on workers any more.)
  */
 export function workerDiscardOptions(state: GameState, pi: number, exceptId: string): string[] {
-  const player = state.players[pi] as PlayerState;
   const out: string[] = [];
   const seen = new Set<Profession>();
   for (const w of state.workers) {
     if (w.owner !== pi || w.id === exceptId || seen.has(w.profession)) continue;
     if (w.location.zone !== 'lab-start' && w.location.zone !== 'lab-return') continue;
-    if (state.config.cardLimits) {
-      const left = workerCount(state, pi, w.profession) - 1;
-      const cat = (Object.keys(LIMIT_PROFESSION) as (keyof typeof LIMIT_PROFESSION)[]).find((c) => LIMIT_PROFESSION[c] === w.profession);
-      const owned = cat ? ownedOf(player, cat).length : installedEnhancements(player) + 1; // explorer: the new tile counts
-      if (owned > left) continue;
-    }
     seen.add(w.profession);
     out.push(w.id);
   }

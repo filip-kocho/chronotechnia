@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { getCard } from '../data/cards';
 import { playBotTurn } from '../ai/Bot';
 import { createGame } from '../engine/GameEngine';
-import type { Profession } from '../types/board';
 import type { GameState } from '../types/game';
 
-/** Every RD-90 / RD-93 limit, checked on a whole game state. Returns the broken rules. */
+/** Every RD-90 / RD-93 / RD-94 / RD-99 limit, checked on a whole game state. Returns the broken rules. */
 function broken(s: GameState): string[] {
   const out: string[] = [];
   s.players.forEach((p, pi) => {
-    const workers = (prof: Profession) => s.workers.filter((w) => w.owner === pi && w.profession === prof).length;
     const a = p.assets;
     const typesUnique = (ids: string[], what: string) => {
       const types = ids.map((id) => (getCard(id) as { type: string }).type);
@@ -20,13 +18,8 @@ function broken(s: GameState): string[] {
     typesUnique(a.technologies, 'Technologies');
     typesUnique(a.facilities.map((f) => f.id), 'Facilities');
     typesUnique(a.projects.map((x) => x.id), 'Projects');
-    const enh = [...p.gateWheel.enhancements, ...p.professionWheel.enhancements].filter(Boolean).length;
-    const check = (n: number, prof: Profession, what: string) => n > workers(prof) && out.push(`P${pi}: ${n} ${what} > ${workers(prof)} ${prof}s`);
-    check(enh, 'explorer', 'Enhancements');
-    check(a.technologies.length, 'engineer', 'Technologies');
-    check(a.facilities.length, 'architect', 'Facilities');
-    check(a.projects.length, 'scientist', 'Projects');
-    check(a.masteries.length, 'chronomancer', 'Masteries');
+    // RD-94: at most 5 Agendas. (RD-99: no card limit depends on the number of workers.)
+    if (a.agendas.length > s.config.maxActiveAgendas) out.push(`P${pi}: ${a.agendas.length} Agendas`);
   });
   return out;
 }

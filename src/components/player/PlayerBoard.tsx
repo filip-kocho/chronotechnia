@@ -554,6 +554,8 @@ function ReturnTrack({
 }) {
   const Icon = PROFESSION_ICON[profession];
   const reward = PROFESSION_RETURN_REWARD[profession];
+  // RD-75 / RD-99: only the last worker in the column can be deployed, so only it is marked for the selected profession.
+  const lastSpot = Math.max(-1, ...workers.flatMap((x) => (x.location.zone === "lab-return" ? [x.location.spot] : [])));
   return (
     <div
       className="track-col rounded-lg p-1.5"
@@ -592,7 +594,7 @@ function ReturnTrack({
                   color={color}
                   lab={lab}
                   small
-                  highlight={selProf.has(profession)}
+                  highlight={selProf.has(profession) && spot === lastSpot}
                 />
               ) : (
                 <span className="w-6" />

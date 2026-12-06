@@ -464,11 +464,11 @@ export function RulesScreen() {
               play hand cards whose requirements you meet — Technologies and Facilities at full cost, Projects for free. Playable hand cards blink.
             </p>
             <p>
-              <b>Card limits</b> <Rd n="RD-90" />: you own at most <b>one card of each type</b> of Artifact, Technology, Facility and Project, and
-              no more Technologies than Engineers, Facilities than Architects, Projects (finished or not) than Scientists, Masteries than
-              Chronomancers and installed Wheel Enhancements than Explorers. To take one more, give up a card you own — the one of the same type,
-              or one of your choice at a worker limit. It goes to the bottom of its deck; a card a worker stands on cannot be given up. Your
-              laboratory shows each count and its limit (e.g. 2/3).
+              <b>Card limits</b> <Rd n="RD-90" /> <Rd n="RD-99" />: you hold at most <b>5 cards in hand</b>, <b>5 Agendas</b> and <b>5 Achievements</b>,
+              and own at most <b>one card of each type</b> of Artifact, Technology, Facility and Project (5 types each). The number of your workers
+              does not limit your cards. Whenever a limit is reached you may discard or give up a card to take the new one — for a type you
+              already own, the card of that type. It goes to the bottom of its deck; a card a worker stands on cannot be given up. Your
+              laboratory shows each count and its limit (e.g. 2/5).
             </p>
             <p>
               <b>You always decide</b> <Rd n="RD-96" />: no card leaves your hand or your laboratory unless you choose it. Whenever taking a card

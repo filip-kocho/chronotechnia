@@ -119,8 +119,8 @@ export interface RuleConfig {
   /** RD-58: most cards a hand may hold. */
   handLimit: number;
   /**
-   * RD-90: one card per type of Artifact / Technology / Facility / Project, and no more Technologies, Facilities,
-   * Projects, Masteries and Wheel Enhancements than Engineers, Architects, Scientists, Chronomancers and Explorers.
+   * RD-90 / RD-99: one card per type of Artifact / Technology / Facility / Project. (RD-99 removed the limits tied to
+   * the number of workers.)
    */
   cardLimits: boolean;
   /**
