@@ -7,6 +7,7 @@ import { playFromHand, resolveDecision } from './DecisionEngine';
 import { RuleError, applyEffects } from './EffectEngine';
 import { performCardOperation } from './LabCardEngine';
 import { discardRedundantTokens } from './ScientificDependencyEngine';
+import { MAX_MASTERY_CHARGES } from '../data/phase4Cards';
 import { getLegalMoves, noMoveReason, recalibrateOptions, sameTarget, type MoveOption } from './MovementEngine';
 import { collectBonusFor, deployBonusFor, exchangePrice, hasTfShield, masteryCapacityOf, returnBonusFor } from './PassiveEngine';
 import { addPiles, canAfford, collectSettled, depositFresh, emptyPile, formatPile, pileIsEmpty, pileOf, settleSlot, subtractResources } from './ResourceEngine';
@@ -137,6 +138,8 @@ export function applyCommand(state: GameState, command: Command): CommandResult 
     // RD-103: once a player owns a card of a type, their token of that type is discarded.
     if (result.ok) {
       result.state.players.forEach((p, pi) => {
+        // RD-107: a Mastery from an older save keeps at most 3 charges.
+        for (const m of (p as PlayerState).assets.masteries) m.charges = Math.min(m.charges, MAX_MASTERY_CHARGES);
         for (const text of discardRedundantTokens(p as PlayerState)) result.state.log.push({ turn: result.state.turnNumber, player: pi, kind: 'card', text });
       });
     }

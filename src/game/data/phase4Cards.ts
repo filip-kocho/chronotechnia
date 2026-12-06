@@ -22,6 +22,8 @@ const id = (prefix: string, n: number) => `${prefix}-${String(n).padStart(2, '0'
 const op = (cost: PileSpec, effects: Effect[] = []): Operation => ({ cost, effects });
 
 // ── TEMPORAL MASTERIES ──────────────────────────────────────────────────────
+/** RD-107 (designer ruling 2026-12-06): a Temporal Mastery holds at most 3 charges, Technology bonus included. */
+export const MAX_MASTERY_CHARGES = 3;
 type PermSpec = [name: string, flavor: string, capacity: number, hook: MasteryHook, recharge: Operation];
 type InstSpec = [name: string, flavor: string, capacity: number, effects: Effect[], recharge: Operation];
 
@@ -30,12 +32,12 @@ type InstSpec = [name: string, flavor: string, capacity: number, effects: Effect
 const PERMANENT: PermSpec[] = [
   ['Future Sight', 'Tomorrow, nudged gently.', 2, { kind: 'freeNotch', mechanism: 'future' }, op({ materials: 1, knowledge: 1 })],
   ['Turning of the Rings', 'The rings move when you ask.', 3, { kind: 'freeNotch', mechanism: 'future' }, op({ energy: 1 })],
-  ['Hand on the Dial', 'A touch, and the hour shifts.', 4, { kind: 'freeNotch', mechanism: 'future' }, op({ credits: 2 })],
-  ['Fracture Ward', 'Cracks slide off you.', 4, { kind: 'absorbCollectedTf', amount: 1 }, op({ credits: 1 })],
+  ['Hand on the Dial', 'A touch, and the hour shifts.', 3, { kind: 'freeNotch', mechanism: 'future' }, op({ credits: 2 })],
+  ['Fracture Ward', 'Cracks slide off you.', 3, { kind: 'absorbCollectedTf', amount: 1 }, op({ credits: 1 })],
   ['Homecoming', 'Travellers return lighter.', 3, { kind: 'onReturn', effects: [{ op: 'removeTf', amount: 1 }] }, op({ energy: 1 })],
   ['Chronal Rest', 'Sleep outside of time.', 3, { kind: 'onReturn', effects: [{ op: 'cleanseWheels', amount: 2 }] }, op({ knowledge: 1 })],
   ['Echo of Return', 'Every homecoming is remembered.', 2, { kind: 'onReturn', effects: [{ op: 'lp', amount: 1 }] }, op({ knowledge: 1, energy: 1 })],
-  ['Stilled Crowd', 'The crowd parts, and time with it.', 5, { kind: 'shieldSpaceTf' }, op({ credits: 2 })],
+  ['Stilled Crowd', 'The crowd parts, and time with it.', 3, { kind: 'shieldSpaceTf' }, op({ credits: 2 })],
   ["Timekeeper's Resonance", 'One clock winds the others.', 2, { kind: 'onReturn', effects: [{ op: 'rechargeMastery', amount: 1 }] }, op({ credits: 1, knowledge: 1 })],
   // RD-101: Temporal Restoration comes only from Projects — no Mastery changes TR.
   ['Restoration Vigil', 'Each finished work steadies the timeline.', 2, { kind: 'onProjectComplete', effects: [{ op: 'removeTf', amount: 3 }] }, op({ knowledge: 1, energy: 1 })],

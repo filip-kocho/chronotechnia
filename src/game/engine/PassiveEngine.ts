@@ -1,4 +1,5 @@
 import { getFacility, getTechnology } from '../data/cards';
+import { MAX_MASTERY_CHARGES } from '../data/phase4Cards';
 import type { ActionId, Mechanism, Profession } from '../types/board';
 import type { ExchangeResource, Passive } from '../types/cards';
 import type { GameState, PlayerState } from '../types/game';
@@ -80,7 +81,9 @@ export function capacityBonus(state: GameState, playerIndex: number, what: Capac
 export const handLimitOf = (state: GameState, pi: number) => state.config.handLimit + capacityBonus(state, pi, 'hand');
 export const agendaLimitOf = (state: GameState, pi: number) => state.config.maxActiveAgendas + capacityBonus(state, pi, 'agendas');
 /** A Mastery's charge capacity for this player (RD-101: + Technology bonus). */
-export const masteryCapacityOf = (state: GameState, pi: number, base: number) => base + capacityBonus(state, pi, 'masteryCharges');
+/** RD-107: never above MAX_MASTERY_CHARGES (3), whatever a Technology adds. */
+export const masteryCapacityOf = (state: GameState, pi: number, base: number) =>
+  Math.min(MAX_MASTERY_CHARGES, base + capacityBonus(state, pi, 'masteryCharges'));
 
 /** RD-101: Technology bonus when collecting the selected sector of a wheel, and whether the next sector is collected too. */
 export function collectBonusFor(state: GameState, playerIndex: number, mechanism: 'gate' | 'profession'): { pile: Pile; next: boolean } {

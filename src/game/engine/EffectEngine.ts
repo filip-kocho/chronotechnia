@@ -1,4 +1,5 @@
 import { getCard } from '../data/cards';
+import { MAX_MASTERY_CHARGES } from '../data/phase4Cards';
 import type { CardCategory, Effect, PileSpec } from '../types/cards';
 import type { GameState, PlayerState } from '../types/game';
 import { PILE_KEYS, type Pile } from '../types/resources';
@@ -97,7 +98,7 @@ export function applyEffects(draft: GameState, playerIndex: number, effects: Eff
         // RD-100: other Masteries regain charges (the one resolving this, if any, is skipped by the caller's source).
         let n = 0;
         for (const m of player.assets.masteries) {
-          const cap = (getCard(m.id) as { capacity: number }).capacity + capacityBonusOf(draft, playerIndex);
+          const cap = Math.min(MAX_MASTERY_CHARGES, (getCard(m.id) as { capacity: number }).capacity + capacityBonusOf(draft, playerIndex)); // RD-107
           const add = Math.min(e.amount, cap - m.charges);
           if (add > 0 && m.id !== source) { m.charges += add; n += add; }
         }

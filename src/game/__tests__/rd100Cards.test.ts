@@ -1,3 +1,6 @@
+import { MASTERIES as MAS_ALL, MAX_MASTERY_CHARGES } from '../data/phase4Cards';
+import { masteryCapacityOf } from '../engine/PassiveEngine';
+import { createGame as newGame } from '../engine/GameEngine';
 import { describe, expect, it } from 'vitest';
 import { AGENDAS, ARTIFACTS, FACILITIES, MASTERIES, PROJECTS, TECHNOLOGIES } from '../data/cards';
 import { effectsText } from '../../components/cards/cardText';
@@ -133,5 +136,21 @@ describe('RD-103 tripled card prices', () => {
   });
   it('TF in stage costs is not tripled', () => {
     expect(Math.max(...PRJ_ALL.flatMap((p) => Object.values(p.stages).map((st) => st.cost.tf ?? 0)))).toBeLessThanOrEqual(2);
+  });
+});
+
+/** RD-107: a Temporal Mastery holds at most 3 charges, Technology bonus included. */
+describe('RD-107 Mastery charges', () => {
+  it('no Mastery has a capacity above 3', () => {
+    expect(MAX_MASTERY_CHARGES).toBe(3);
+    for (const m of MAS_ALL) expect(m.capacity).toBeLessThanOrEqual(3);
+  });
+  it('the +1 charge Technology never lifts a Mastery above 3', () => {
+    const s = newGame({ seed: 'charges', players: [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }] });
+    const tech = TEC_ALL.find((t) => (t.learned as { kind: string; what?: string }).kind === 'capacity' && (t.learned as { what?: string }).what === 'masteryCharges')!;
+    s.players[0]!.assets.technologies = [tech.id];
+    expect(masteryCapacityOf(s, 0, 3)).toBe(3);
+    expect(masteryCapacityOf(s, 0, 2)).toBe(3);
+    expect(masteryCapacityOf(s, 0, 1)).toBe(2);
   });
 });

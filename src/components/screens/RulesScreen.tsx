@@ -652,7 +652,8 @@ export function RulesScreen() {
             <ul>
               <li>
                 <b>Temporal Masteries</b> (from the Temporal Anomaly in the Past): Permanent ∞ and Triggered 🔔 abilities work automatically and
-                spend one charge; Instant ▶ ones you use on your turn. A returning Chronomancer recharges them ↻.
+                spend one charge; Instant ▶ ones you use on your turn. A returning Chronomancer recharges them ↻. A Mastery holds at most{' '}
+                <b>3 charges</b>, Technology bonus included <Rd n="RD-107" />.
               </li>
               <li>
                 <b>Three kinds of ability</b> <Rd n="RD-100" /> <Rd n="RD-101" />: <b>Technologies</b> improve your own board — every one is
