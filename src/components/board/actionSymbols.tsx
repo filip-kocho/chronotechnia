@@ -24,7 +24,7 @@ export const ACTION_SYMBOL: Record<ActionId, { icon: LucideIcon; color: string }
 export const ACTION_EFFECT: Record<ActionId, string> = {
   P1: 'Draw 3/2/1 Artifacts, keep 1',
   P2: 'Draw 3/2 Masteries, keep 1',
-  P3: 'Gain 4/3/2/2 Materials and add 1 Materials to the basin; the last (hand) spot takes the whole basin — OR (spots 1–4) Acquisition: give up a Technology / Facility / Project for Examinations / Licenses / Contracts of the types it requires (those you neither own nor hold) and 3/2/1/0 Credits',
+  P3: 'Gain 4/3/2/2 Materials and add 1 Materials to the basin; the last (hand) spot takes the whole basin — OR (spots 1–4) Acquisition: give up a Technology / Facility / Project for Examinations / Licenses / Contracts of the types it requires (none for a type you have a card of in play) and 3/2/1/0 Credits',
   P4: 'Gain 4/3/2/2 Knowledge and add 1 Knowledge to the basin; the last (hand) spot takes the whole basin — OR (spots 1–4) take an Examination (one-time Artifact type) for 1/2/3/4 Credits and 1 TF',
   P5: 'Take everything in the Outpost basin (each Gate rotation adds: α Materials, β Knowledge, γ Credits, δ Energy, ⊙ a Fracture); every spot takes it (RD-83)',
   M1: 'Research a Technology; Knowledge −2/−1/0/+1 (4th spot pays 1 extra) — OR take a License (one-time Technology type) for 2/3/4/5 Credits and 1 TF',

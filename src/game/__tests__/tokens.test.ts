@@ -148,15 +148,29 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     expect(P(use(s, 'P4.2'), 0).inventory.knowledge).toBeGreaterThan(before);
   });
 
-  it('one token per type: a second Examination of the same type is refused', () => {
+  it('RD-104: holding a token does not block another of that type; a card of that type in play does', () => {
     const s = tokenGame();
     P(s, 0).assets.examinations = ['relics'];
-    expect(() => use(s, 'P4.1', { kind: 'examine', type: 'relics' })).toThrow(/one per type/);
-    expect(P(use(s, 'P4.1', { kind: 'examine', type: 'tools' }), 0).assets.examinations).toEqual(['relics', 'tools']);
+    expect(P(use(s, 'P4.1', { kind: 'examine', type: 'relics' }), 0).assets.examinations).toEqual(['relics', 'relics']);
+    const owned = tokenGame();
+    P(owned, 0).assets.artifacts = [ARTIFACTS.find((x) => x.type === 'relics')!.id];
+    expect(() => use(owned, 'P4.1', { kind: 'examine', type: 'relics' })).toThrow(/Already owns/);
     // The same rule at the M1 market.
     const m = atInstitute('M1.3');
     P(m, 0).assets.licenses = ['energy'];
+    expect(decisionOptions(m).find((o) => o.how === 'license' && o.cardId === 'energy')!.legal).toBe(true);
+    P(m, 0).assets.technologies = [TECHNOLOGIES.find((x) => x.type === 'energy')!.id];
     expect(decisionOptions(m).find((o) => o.how === 'license' && o.cardId === 'energy')!.legal).toBe(false);
+  });
+
+  it('RD-104 Acquisition: a hand card can always be given up — no token for a type in play', () => {
+    const s = tokenGame();
+    const fac = FACILITIES.find((f) => f.requires.length === 1)!;
+    P(s, 0).assets.hand = [{ id: fac.id, discount: 0 }];
+    P(s, 0).assets.licenses = [fac.requires[0]!]; // already holds that License: still gets another
+    expect(acquireOffers(s, 0)[0]).toMatchObject({ legal: true, types: [fac.requires[0]] });
+    P(s, 0).assets.technologies = [TECHNOLOGIES.find((x) => x.type === fac.requires[0])!.id]; // type in play: no token
+    expect(acquireOffers(s, 0)[0]).toMatchObject({ legal: true, types: [] });
   });
 
   it('RD-86 Acquisition: Era Convergence gives Contracts for the Facility types not owned, plus 2 Credits on spot 2', () => {
@@ -173,7 +187,7 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     expect(P(use(s, 'P3.4', { kind: 'acquire', cardId: 'PRJ-17', from: 'hand' }), 0).inventory.credits).toBe(10);
   });
 
-  it('RD-86 Acquisition: Technologies give Examinations, Facilities Licenses; held tokens are skipped', () => {
+  it('RD-86 Acquisition: Technologies give Examinations, Facilities Licenses; RD-104: held tokens are taken again, types in play skipped', () => {
     const s = tokenGame();
     const tech = TECHNOLOGIES.find((x) => x.requires.length === 2)!;
     const fac = FACILITIES.find((x) => x.requires.length === 2)!;
@@ -181,7 +195,7 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     P(s, 0).assets.examinations = [tech.requires[0]!];
     const d = use(s, 'P3.1', { kind: 'acquire', cardId: tech.id, from: 'hand' });
     expect(P(d, 0).assets.hand).toEqual([]);
-    expect(P(d, 0).assets.examinations).toEqual([tech.requires[0], tech.requires[1]]);
+    expect(P(d, 0).assets.examinations).toEqual([tech.requires[0], tech.requires[0], tech.requires[1]]);
     expect(d.supply.technologyDeck.at(-1)).toBe(tech.id);
     P(s, 0).assets.hand = [{ id: fac.id, discount: 0 }];
     // Types of owned Technologies are skipped too.
@@ -190,7 +204,7 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     expect(P(use(s, 'P3.1', { kind: 'acquire', cardId: fac.id, from: 'hand' }), 0).assets.licenses).toEqual([fac.requires[1]]);
   });
 
-  it('RD-89 Acquisition: only hand cards — not Artifacts, not cards in the laboratory, not a card that would give no token', () => {
+  it('RD-89 Acquisition: only hand cards — not Artifacts, not cards in the laboratory (RD-104: a card giving no token is still fine)', () => {
     const s = tokenGame();
     const fac = FACILITIES[0]!;
     const tech = TECHNOLOGIES[0]!;
@@ -204,8 +218,10 @@ describe('RD-85 Examination at Ancient Archives, Acquisition at Material Recover
     expect(() => use(s, 'P3.1', { kind: 'acquire', cardId: tech.id, from: 'display' })).toThrow(/cannot be given up/);
     P(s, 0).assets.facilities = [];
     P(s, 0).assets.hand = [{ id: fac.id, discount: 0 }];
-    P(s, 0).assets.licenses = [...fac.requires];
-    expect(() => use(s, 'P3.1', { kind: 'acquire', cardId: fac.id, from: 'hand' })).toThrow(/every type/);
+    P(s, 0).assets.technologies = fac.requires.map((t) => TECHNOLOGIES.find((x) => x.type === t)!.id); // every type in play
+    const d = use(s, 'P3.1', { kind: 'acquire', cardId: fac.id, from: 'hand' });
+    expect(P(d, 0).assets.hand).toEqual([]);
+    expect(P(d, 0).assets.licenses ?? []).toEqual([]);
   });
 
   it('RD-86: a token cannot be bought for a type the player already owns as a card', () => {

@@ -536,8 +536,8 @@ export function RulesScreen() {
                 <Rd n="RD-81 / RD-85" />.
               </li>
               <li>
-                <b>One per type:</b> you can only take a token of a type you neither hold as a token nor own as a card (Artifact, Technology or
-                Facility) <Rd n="RD-86" />.
+                <b>Not for a type in play:</b> you cannot take a token of a type you have a card of in play (Artifact, Technology or
+                Facility). Holding a token of that type does not stop you taking another <Rd n="RD-104" />.
               </li>
               <li>
                 <b>Discarded when you own the type:</b> as soon as you gain an Artifact, Technology or Facility of a type you hold a token for,
@@ -550,8 +550,8 @@ export function RulesScreen() {
             <p>
               On spots 1–4 of <b>Material Recovery</b>, instead of the Materials, you may give up a Technology, Facility or Project{' '}
               <b>from your hand</b> <Rd n="RD-89" />. You get an Examination / License / Contract for <b>every type that
-              card requires</b> that you neither own nor hold, plus <b>3 / 2 / 1 / 0 Credits</b> by spot. The card goes to the bottom of its deck{' '}
-              <Rd n="RD-86" />.
+              card requires</b>, except types you have a card of in play, plus <b>3 / 2 / 1 / 0 Credits</b> by spot. You can always give the card
+              up, even if it gives no token. The card goes to the bottom of its deck <Rd n="RD-86" /> <Rd n="RD-104" />.
             </p>
             <Example>
               <p>

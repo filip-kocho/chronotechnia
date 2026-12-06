@@ -452,12 +452,12 @@ export function tokensOf(player: PlayerState, how: TokenHow): string[] {
 const TOKEN_CARD = { examine: 'artifact', license: 'technology', contract: 'facility' } as const;
 
 /**
- * RD-85 / RD-86: a token can be taken only if the player neither holds a token of that type nor owns an
- * Artifact / Technology / Facility of that type. Returns why a token cannot be taken, or null.
+ * RD-104 (designer ruling 2026-12-06, amends RD-85 (4) / RD-86 (2)): a token can be taken unless the player has an
+ * Artifact / Technology / Facility of that type in play. Holding a token of that type does not block another.
+ * Returns why a token cannot be taken, or null.
  */
 export function tokenBlocked(player: PlayerState, how: TokenHow, type: string): string | null {
   if (!TOKEN_TYPES[how].includes(type)) return `Unknown ${how} type ${type}.`;
-  if (tokensOf(player, how).includes(type)) return `Already holds a ${TOKEN_NAME[how]} of this type (one per type)`;
   const cat = TOKEN_CARD[how];
   return ownedTypes(player, cat).has(type) ? `Already owns ${cat === 'artifact' ? 'an Artifact' : cat === 'technology' ? 'a Technology' : 'a Facility'} of this type` : null;
 }
@@ -502,7 +502,7 @@ export interface AcquireOffer {
   cardId: string;
   from: 'display' | 'hand';
   how: TokenHow;
-  /** The tokens it gives: every type the card requires that the player neither owns nor holds as a token. */
+  /** The tokens it gives: every type the card requires that the player has no card of in play (RD-104). */
   types: string[];
   legal: boolean;
   reason: string | null;
@@ -520,8 +520,8 @@ export function acquireOffers(state: GameState, pi: number): AcquireOffer[] {
     const how = ACQUIRE_TOKEN[card.category];
     if (!how) return;
     const types = [...new Set((card as { requires?: readonly string[] }).requires ?? [])].filter((t) => !tokenBlocked(player, how, t));
-    const reason = types.length === 0 ? 'You own or hold every type it requires' : null;
-    out.push({ cardId, from, how, types, legal: reason === null, reason });
+    // RD-104: the card can always be given up; it simply gives no token for a type already in play.
+    out.push({ cardId, from, how, types, legal: true, reason: null });
   };
   for (const id of new Set((player.assets.hand ?? []).map((h) => h.id))) add(id, 'hand');
   return out;
@@ -552,7 +552,8 @@ export function acquire(draft: GameState, pi: number, cardId: string, from: 'dis
   for (const t of offer.types) addToken(player, offer.how, t);
   if (credits > 0) player.inventory.credits += credits;
   const name = TOKEN_NAME[offer.how];
-  return `Acquisition: gave up ${card.name}${from === 'hand' ? ' (hand)' : ''} for ${offer.types.length > 1 ? `${name}s` : name} (${offer.types.join(', ')})${credits > 0 ? ` and +${credits} Credits` : ''}`;
+  const tokens = offer.types.length ? `${offer.types.length > 1 ? `${name}s` : name} (${offer.types.join(', ')})` : `no ${name} (its types are in play)`;
+  return `Acquisition: gave up ${card.name}${from === 'hand' ? ' (hand)' : ''} for ${tokens}${credits > 0 ? ` and +${credits} Credits` : ''}`;
 }
 
 /** RD-82: add a researched Technology; Examinations covering its unowned Artifact types are spent. Returns a log suffix. */
