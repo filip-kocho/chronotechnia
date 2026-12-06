@@ -15,8 +15,8 @@ const passTurn = [gateCw, pass];
 
 describe('endgame', () => {
   it('default TR target scales with player count; explicit targets are kept', () => {
-    expect([2, 3, 4].map(defaultTrTarget)).toEqual([12, 18, 24]); // RD-65: 6 × players
-    expect(createGame({ seed: 1, players: [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }] }).config.trTarget).toBe(12);
+    expect([2, 3, 4].map(defaultTrTarget)).toEqual([10, 15, 20]); // RD-100: 5 × players
+    expect(createGame({ seed: 1, players: [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }] }).config.trTarget).toBe(10);
     expect(createGame({ seed: 1, players: [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }], config: { trTarget: 7 } }).config.trTarget).toBe(7);
   });
 

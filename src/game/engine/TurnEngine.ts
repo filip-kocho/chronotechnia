@@ -7,7 +7,7 @@ import { playFromHand, resolveDecision } from './DecisionEngine';
 import { RuleError, applyEffects } from './EffectEngine';
 import { performCardOperation } from './LabCardEngine';
 import { getLegalMoves, noMoveReason, recalibrateOptions, sameTarget, type MoveOption } from './MovementEngine';
-import { hasTfShield, returnBonusFor } from './PassiveEngine';
+import { collectBonusFor, deployBonusFor, exchangePrice, hasTfShield, masteryCapacityOf, returnBonusFor } from './PassiveEngine';
 import { addPiles, canAfford, collectSettled, depositFresh, emptyPile, formatPile, pileIsEmpty, pileOf, settleSlot, subtractResources } from './ResourceEngine';
 import {
   applyRotationPlan,
@@ -211,13 +211,15 @@ function applyCommandUnsafe(state: GameState, command: Command): CommandResult {
       // RD-76: free exchanges at any time on your turn — 2 Materials or 2 Knowledge → 1 Credit; 1 Credit → 1 Materials or 1 Knowledge.
       if (!state.config.freeRotation) return { ok: false, error: 'This game has no free exchanges.' };
       if (state.turn.quickReturn) return { ok: false, error: 'Return your worker first.' };
+      // RD-101: Technologies add personal 1 → 1 exchanges (better rates or new routes).
       const rate = EXCHANGES.find((x) => x.give === command.give && x.get === command.get);
-      if (!rate) return { ok: false, error: 'That exchange is not offered.' };
+      const pay = exchangePrice(state, state.currentPlayer, command.give, command.get, rate?.pay ?? null);
+      if (pay === null) return { ok: false, error: 'That exchange is not offered.' };
       const draft = clone(state);
       const player = draft.players[draft.currentPlayer] as PlayerState;
-      if (player.inventory[rate.give] < rate.pay) return { ok: false, error: `Exchanging needs ${rate.pay} ${rate.give}.` };
-      player.inventory = addPiles(subtractResources(player.inventory, pileOf(rate.give, rate.pay)), pileOf(rate.get, 1));
-      log(draft, 'action', `Exchange: ${rate.pay} ${rate.give} → 1 ${rate.get}`);
+      if (player.inventory[command.give] < pay) return { ok: false, error: `Exchanging needs ${pay} ${command.give}.` };
+      player.inventory = addPiles(subtractResources(player.inventory, pileOf(command.give, pay)), pileOf(command.get, 1));
+      log(draft, 'action', `Exchange: ${pay} ${command.give} → 1 ${command.get}`);
       return { ok: true, state: draft };
     }
     case 'CLAIM_ACHIEVEMENT': {
@@ -378,6 +380,14 @@ function resolveMove(draft: GameState, option: MoveOption, choice: ActionChoice 
         log(draft, 'action', `Enhancement deploy bonus: +${formatPile(bonus)}`);
       }
       for (const line of triggerEffects(draft, draft.currentPlayer, 'onDeploy')) log(draft, 'card', line);
+      // RD-101: a Technology rewarding workers that leave the return track.
+      if (option.from.zone === 'lab-return') {
+        const tech = deployBonusFor(draft, draft.currentPlayer);
+        if (!pileIsEmpty(tech)) {
+          player.inventory = addPiles(player.inventory, tech);
+          log(draft, 'action', `Technology deploy bonus: +${formatPile(tech)}`);
+        }
+      }
     }
     applySpotBonus(draft, player, space);
     const outcome = applyTimelineAction(draft, space, option.specialization ?? 'neutral', choice);
@@ -473,7 +483,7 @@ export function gainBonusCard(draft: GameState, id: string): string {
     return `${name} drawn — card limit reached: choose a card to give up, or leave it`;
   }
   if (!isArtifact) {
-    player.assets.masteries.push({ id, charges: getMastery(id).capacity });
+    player.assets.masteries.push({ id, charges: masteryCapacityOf(draft, pi, getMastery(id).capacity) });
     return name;
   }
   player.assets.artifacts.push(id);
@@ -559,6 +569,13 @@ function collectFromSelectedSectors(draft: GameState): void {
     // A 'collectBonus' Enhancement on the collected sector adds its bonus (RD-35).
     const enh = sectorEnhancement(player, mech, sector);
     if (enh?.effect.kind === 'collectBonus') got = addPiles(got, toPile(enh.effect.pile));
+    // RD-101: Technologies — a bonus on collecting, or the next sector collected too.
+    const tech = collectBonusFor(draft, player.index, mech);
+    got = addPiles(got, tech.pile);
+    if (tech.next) {
+      const sectors = mech === 'gate' ? player.gateWheel.sectors : player.professionWheel.sectors;
+      got = addPiles(got, absorbTf(draft, collectSettled(sectors[(sector + 1) % sectors.length]!)));
+    }
     if (!pileIsEmpty(got)) {
       player.inventory = addPiles(player.inventory, got);
       log(draft, 'collect', `Collected ${formatPile(got)} from selected ${mech === 'gate' ? 'Gate' : 'Profession'} sector${enh?.effect.kind === 'collectBonus' ? ' (incl. Enhancement bonus)' : ''}`);
@@ -602,6 +619,8 @@ function labReturn(draft: GameState, player: PlayerState, worker: Worker, fromLa
     player.inventory = addPiles(player.inventory, toPile(hook.pile));
     log(draft, 'card', `Mastery ${card.name}: +${formatPile(toPile(hook.pile))} (${owned.charges} left)`);
   }
+  // RD-100: time Masteries that trigger when a worker comes home.
+  for (const line of triggerEffects(draft, player.index, 'onReturn')) log(draft, 'card', line);
 }
 
 function endTurn(draft: GameState): void {

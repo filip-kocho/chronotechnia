@@ -5,7 +5,9 @@ import type { Pile } from '../types/resources';
 import { refillMarkets } from './CardEngine';
 import { applyEffects, payCost, RuleError, toPile } from './EffectEngine';
 import { triggerEffects } from './MasteryEngine';
-import { formatPile } from './ResourceEngine';
+import { addPiles, formatPile, pileIsEmpty } from './ResourceEngine';
+import { cardSpotBonusFor, cardSpotDiscountFor, masteryCapacityOf } from './PassiveEngine';
+import { discountedCost } from './ScientificDependencyEngine';
 import { tileFits } from './EnhancementEngine';
 import { discardHandCard, giveUpCard, workerDiscardOptions } from './CardLimits';
 import { nextStageName, stageCost } from './ScientificDependencyEngine';
@@ -77,7 +79,7 @@ export function cardSpotsFor(state: GameState, worker: Worker): CardSpotOption[]
       for (const m of player.assets.masteries) {
         if (occupied.has(m.id)) continue;
         const card = getMastery(m.id);
-        if (m.charges >= card.capacity) continue;
+        if (m.charges >= masteryCapacityOf(state, pi, card.capacity)) continue;
         out.push({ cardId: m.id, mode: 'operate', cost: toPile(card.recharge.cost), label: `recharge ${card.name}` });
       }
       break;
@@ -99,7 +101,9 @@ export function cardSpotsFor(state: GameState, worker: Worker): CardSpotOption[]
       }
       break;
   }
-  return out;
+  // RD-101: a Technology makes every card-spot operation cheaper (largest resource first; TF is never discounted).
+  const cut = cardSpotDiscountFor(state, pi);
+  return cut ? out.map((o) => ({ ...o, cost: { ...discountedCost(o.cost, cut), tf: o.cost.tf } })) : out;
 }
 
 /** Resolve a card-spot operation for the worker's owner (mutates the draft). Returns log lines. */
@@ -115,7 +119,13 @@ export function performCardOperation(draft: GameState, worker: Worker, cardId: s
   // The Explorer sits on its wheel spot; every other worker sits on the card it used.
   worker.location = { zone: 'lab-card', cardId: worker.profession === 'explorer' ? explorerSpotId(pi) : cardId };
   const paid = formatPile(spot.cost);
+  // RD-100: Technology abilities that reward taking a card spot in your laboratory.
+  const spotBonus = cardSpotBonusFor(draft, pi, worker.profession);
+  const bonusLine = pileIsEmpty(spotBonus) ? [] : [`Card-spot bonus: +${formatPile(spotBonus)}`];
+  if (bonusLine.length) player.inventory = addPiles(player.inventory, spotBonus);
+  return [...operate(), ...bonusLine];
 
+  function operate(): string[] {
   switch (worker.profession) {
     case 'engineer': {
       const fx = applyEffects(draft, pi, getTechnology(cardId).activation.effects);
@@ -126,7 +136,8 @@ export function performCardOperation(draft: GameState, worker: Worker, cardId: s
       const card = getFacility(cardId);
       if (mode === 'upgrade') {
         owned.level = 2;
-        return [`Architect upgraded ${card.name} to Level II (paid ${paid}); advanced ability now active`];
+        const up = applyEffects(draft, pi, card.upgradeEffects ?? []);
+        return [`Architect upgraded ${card.name} to Level II (paid ${paid})${up.length ? `: ${up.join(', ')}` : ''}; advanced ability now active`];
       }
       const fx = applyEffects(draft, pi, (owned.level === 1 ? card.level1 : card.level2).effects);
       return [`Architect operated ${card.name} (paid ${paid}): ${fx.join(', ')}`];
@@ -134,13 +145,13 @@ export function performCardOperation(draft: GameState, worker: Worker, cardId: s
     case 'chronomancer': {
       const owned = player.assets.masteries.find((m) => m.id === cardId)!;
       const card = getMastery(cardId);
-      owned.charges = card.capacity;
+      owned.charges = masteryCapacityOf(draft, pi, card.capacity);
       const fx = applyEffects(draft, pi, card.recharge.effects);
-      return [`Chronomancer recharged ${card.name} to ${card.capacity} (paid ${paid})${fx.length ? `: ${fx.join(', ')}` : ''}`];
+      return [`Chronomancer recharged ${card.name} to ${owned.charges} (paid ${paid})${fx.length ? `: ${fx.join(', ')}` : ''}`];
     }
     case 'explorer': {
       const card = getEnhancement(cardId);
-      const extra = installExtras(draft, worker, card, spot.discard);
+      const extra = installExtras(draft, worker, card, spot!.discard);
       const wheel = card.type === 'gate' ? player.gateWheel : player.professionWheel;
       const replaced = wheel.enhancements[sector!];
       wheel.enhancements[sector!] = cardId;
@@ -156,16 +167,20 @@ export function performCardOperation(draft: GameState, worker: Worker, cardId: s
       const card = getProject(cardId);
       const stage = nextStageName(owned.stage)!;
       owned.stage = (owned.stage + 1) as 2 | 3 | 4;
-      const fx = applyEffects(draft, pi, card.stages[stage].effects);
+      // RD-101: TF in a stage cost is discarded from the player's supply (as many as they have, up to that number).
+      const tfPaid = Math.min(spot!.cost.tf, player.inventory.tf);
+      player.inventory = { ...player.inventory, tf: player.inventory.tf - tfPaid };
+      const fx = [...(spot!.cost.tf ? [`discarded ${tfPaid} TF`] : []), ...applyEffects(draft, pi, card.stages[stage].effects)];
       const lines = [`Scientist developed ${card.name}: ${stage} (paid ${paid})${fx.length ? `: ${fx.join(', ')}` : ''}`];
       if (owned.stage === 4) {
-        player.legacyPoints += card.lp;
+        // RD-100: the LP were earned stage by stage; completion adds Temporal Restoration.
         draft.temporalRestoration += card.tr;
-        lines.push(`Project ${card.name} COMPLETED: +${card.lp} LP, Temporal Restoration +${card.tr}`);
+        lines.push(`Project ${card.name} COMPLETED: Temporal Restoration +${card.tr}`);
         lines.push(...triggerEffects(draft, pi, 'onProjectComplete'));
       }
       return lines;
     }
+  }
   }
 }
 

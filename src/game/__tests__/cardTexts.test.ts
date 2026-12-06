@@ -12,7 +12,7 @@ describe('card texts follow the current rules', () => {
   it('type counts: five Artifact, Facility and Project types', () => {
     expect(conditionsText(ach('Broad Discovery').requires)).toBe('Own an Artifact of every type (all 5).');
     expect(agendaText(agd('Mixed Economy').scoring)).toBe('12 LP: Own Facilities of at least 4 different types.');
-    expect(conditionsText(ach('Many Restorations').requires)).toBe('Complete Projects of at least 3 different types.');
+    expect(conditionsText(ach('Many Restorations').requires)).toBe('Complete Projects of at least 4 different types.'); // RD-100: raised from 3
     expect(agendaText(agd('Many Fronts').scoring)).not.toMatch(/3 types/);
   });
 
@@ -22,7 +22,7 @@ describe('card texts follow the current rules', () => {
 
   it('no per-card maximum is out of reach under the card limits', () => {
     const patent = FACILITIES.find((f) => f.name === 'Patent Office')!;
-    expect(effectsText(patent.level2.effects)).toBe('▲1C per Technology (max 5)');
+    expect(effectsText(patent.level2.effects)).toBe('▲1C per Technology, ▲5 LP'); // RD-101: no max; RD-100: + LP
   });
 
   it('"first paid notch each turn is free" waives one notch per wheel per turn', () => {

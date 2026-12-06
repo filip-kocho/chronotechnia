@@ -5,7 +5,7 @@ import { applyCommand } from '../engine/TurnEngine';
 import { createGame } from '../engine/GameEngine';
 import { setupGame } from './helpers';
 
-const applied = () => ACHIEVEMENTS.find((a) => a.name === 'Applied Science')!.id; // own 1 Technology
+const applied = () => ACHIEVEMENTS.find((a) => a.name === 'Applied Science')!.id; // own 2 Technologies
 const scoreFive = (s: ReturnType<typeof setupGame>) => {
   ACHIEVEMENTS.filter((a) => a.id !== applied()).slice(0, 5).forEach((a) => (s.achievements.claims[a.id] = [0]));
 };
@@ -23,7 +23,7 @@ describe('RD-94 Agenda and Achievement limits', () => {
   it('a player with 5 scored Achievements can score no more', () => {
     const s = setupGame();
     s.achievements.revealed = [applied()];
-    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id);
+    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id, TECHNOLOGIES[6]!.id); // RD-100: Applied Science needs 2
     expect(claimableAchievements(s, 0)).toEqual([applied()]);
     scoreFive(s);
     expect(achievementsOf(s, 0)).toHaveLength(5);
@@ -33,7 +33,7 @@ describe('RD-94 Agenda and Achievement limits', () => {
 
   it('end-of-turn claiming stops at 5', () => {
     const s = setupGame();
-    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id);
+    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id, TECHNOLOGIES[6]!.id); // RD-100: Applied Science needs 2
     s.players[0]!.inventory = { materials: 10, knowledge: 10, credits: 10, energy: 10, tf: 0 }; // Stockpile too
     s.achievements.revealed = ACHIEVEMENTS.map((a) => a.id);
     const met = claimableAchievements(s, 0);

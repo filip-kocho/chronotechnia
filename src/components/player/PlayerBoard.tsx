@@ -47,6 +47,8 @@ import {
   type RecalibrateOption,
 } from "../../game/engine/MovementEngine";
 import { EXCHANGES } from "../../game/engine/TurnEngine";
+import { exchangePrice, personalExchanges } from "../../game/engine/PassiveEngine";
+import type { ExchangeResource } from "../../game/types/cards";
 import { TileSymbols, TileGainSvg } from "../cards/EnhancementTile";
 import { enhancementText } from "../cards/cardText";
 import { plainText } from "../ui/IconText";
@@ -807,12 +809,19 @@ function ExchangePanel({
   onExchange,
 }: {
   game: GameState;
-  onExchange: (
-    give: "materials" | "knowledge" | "credits",
-    get: "materials" | "knowledge" | "credits",
-  ) => void;
+  onExchange: (give: ExchangeResource, get: ExchangeResource) => void;
 }) {
   const inv = game.players[game.currentPlayer]!.inventory;
+  // RD-101: the board's exchanges, plus the player's own 1 → 1 routes from Technologies (better rates or new ones).
+  const own = personalExchanges(game, game.currentPlayer).filter((x) => !EXCHANGES.some((b) => b.give === x.give && b.get === x.get));
+  const routes: { give: ExchangeResource; get: ExchangeResource; pay: number; tech: boolean }[] = [
+    ...EXCHANGES.map((x) => {
+      const pay = exchangePrice(game, game.currentPlayer, x.give, x.get, x.pay)!;
+      return { give: x.give, get: x.get, pay, tech: pay < x.pay };
+    }),
+    ...own.map((x) => ({ ...x, pay: 1, tech: true })),
+  ];
+  const priceOf = (x: { pay: number }) => x.pay;
   return (
     <div
       className="exchange-plate flex flex-col items-center gap-1.5 p-2 text-[12px]"
@@ -823,16 +832,16 @@ function ExchangePanel({
         <span className="text-brass-300">⚙</span>Exchange<span className="text-brass-300">⚙</span>
       </span>
       <div className="grid grid-cols-2 gap-1.5">
-        {EXCHANGES.map((x) => (
+        {routes.map((x) => (
           <button
             key={`${x.give}-${x.get}`}
-            className="exchange-btn h-8 gap-1 px-2.5 disabled:opacity-40"
-            disabled={inv[x.give] < x.pay}
+            className={`exchange-btn h-8 gap-1 px-2.5 disabled:opacity-40 ${x.tech ? "ring-1 ring-teal-300/60" : ""}`}
+            disabled={inv[x.give] < priceOf(x)}
             onClick={() => onExchange(x.give, x.get)}
-            title={`Pay ${x.pay} ${RESOURCE_LABEL[x.give]} for 1 ${RESOURCE_LABEL[x.get]}`}
-            aria-label={`Exchange ${x.pay} ${RESOURCE_LABEL[x.give]} for 1 ${RESOURCE_LABEL[x.get]}`}
+            title={`Pay ${priceOf(x)} ${RESOURCE_LABEL[x.give]} for 1 ${RESOURCE_LABEL[x.get]}${x.tech ? " (your Technology)" : ""}`}
+            aria-label={`Exchange ${priceOf(x)} ${RESOURCE_LABEL[x.give]} for 1 ${RESOURCE_LABEL[x.get]}`}
           >
-            {x.pay}
+            {priceOf(x)}
             <ResourceIcon kind={x.give} size={12} />
             →1
             <ResourceIcon kind={x.get} size={12} />

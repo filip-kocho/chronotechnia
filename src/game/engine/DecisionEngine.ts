@@ -12,6 +12,7 @@ import { ARTIFACT_TYPES, FACILITY_TYPES, TECHNOLOGY_TYPES, type ArtifactType, ty
 import { gainPersonalTf } from './TemporalFractureEngine';
 import { pileOf } from './ResourceEngine';
 import { makeRoom, roomFor } from './CardLimits';
+import { agendaLimitOf, capacityBonus, handLimitOf, masteryCapacityOf } from './PassiveEngine';
 
 const KIND_BY_SOURCE: Record<CardSource, DecisionKind> = {
   artifactDraw: 'keepArtifact',
@@ -45,17 +46,17 @@ export function startCardAction(
   let discount = 0;
   switch (source) {
     case 'artifactDraw':
-      options = drawCards(supply.artifactDeck, n);
+      options = drawCards(supply.artifactDeck, n + capacityBonus(draft, draft.currentPlayer, 'artifactDraw')); // RD-101
       break;
     case 'techDraw':
       options = drawCards(supply.technologyDeck, n);
       if (def.kind === 'card' && def.discountResource) discount = draft.config.marketDiscount[specialization];
       break;
     case 'projectDraw':
-      options = drawCards(supply.projectDecks[PROJECT_DECK_OF[space.discipline!]], n);
+      options = drawCards(supply.projectDecks[PROJECT_DECK_OF[space.discipline!]], n + capacityBonus(draft, draft.currentPlayer, 'projectDraw'));
       break;
     case 'masteryDraw':
-      options = drawCards(supply.masteryDeck, n);
+      options = drawCards(supply.masteryDeck, n + capacityBonus(draft, draft.currentPlayer, 'masteryDraw'));
       break;
     case 'agendaDraw':
       options = drawCards(supply.agendaDeck, n);
@@ -131,7 +132,7 @@ function discardFromHand(draft: GameState, pi: number, cardId: string): string {
 const GAINS = new Set<DecisionHow>(['take', 'build', 'fromHand', 'start']);
 
 const handOf = (player: PlayerState) => (player.assets.hand ??= []);
-const handFull = (state: GameState, player: PlayerState) => (player.assets.hand?.length ?? 0) >= state.config.handLimit;
+const handFull = (state: GameState, player: PlayerState) => (player.assets.hand?.length ?? 0) >= handLimitOf(state, player.index);
 
 /** Full or discounted price of a Technology / Facility for the player, and why it can't be bought (or null). */
 function priced(state: GameState, pi: number, cardId: string, discount: number, resource?: ResourceType) {
@@ -177,7 +178,7 @@ export function decisionOptions(state: GameState): DecisionOption[] {
   const pending = state.turn.pending;
   const player = state.players[pi] as PlayerState;
   // RD-94 / RD-96: at the Agenda limit the player chooses which Agenda to return (or takes none).
-  const agendaFull = pending?.kind === 'keepAgenda' && player.assets.agendas.length >= state.config.maxActiveAgendas;
+  const agendaFull = pending?.kind === 'keepAgenda' && player.assets.agendas.length >= agendaLimitOf(state, player.index);
   return rawOptions(state).map((o) => {
     if (agendaFull) return { ...o, replace: [...player.assets.agendas] };
     if (!GAINS.has(o.how)) return o;
@@ -279,7 +280,7 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
       if (handFull(draft, player)) {
         const hand = handOf(player);
         const pick = replace && hand.some((h) => h.id === replace) ? replace : null;
-        if (!pick) throw new RuleError(`Your hand is full (${draft.config.handLimit}): choose a hand card to discard.`);
+        if (!pick) throw new RuleError(`Your hand is full (${handLimitOf(draft, pi)}): choose a hand card to discard.`);
         dropped = ` (discarded ${getCard(pick).name}: ${discardFromHand(draft, pi, pick)})`;
       }
       handOf(player).push({ id: cardId, discount: 0 });
@@ -311,7 +312,7 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
         lines.push(startProject(draft, pi, cardId, ''));
         break;
       case 'keepMastery': {
-        const capacity = getMastery(cardId).capacity;
+        const capacity = masteryCapacityOf(draft, pi, getMastery(cardId).capacity);
         player.assets.masteries.push({ id: cardId, charges: capacity });
         lines.push(`Discovered Temporal Mastery ${name} (${capacity} charge${capacity === 1 ? '' : 's'})`);
         break;
@@ -323,7 +324,7 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
           const fx = applyEffects(draft, pi, getArtifact(cardId).discovery);
           lines.push(`Took bonus Artifact ${name}${fx.length ? `: ${fx.join(', ')}` : ''}`);
         } else {
-          const capacity = getMastery(cardId).capacity;
+          const capacity = masteryCapacityOf(draft, pi, getMastery(cardId).capacity);
           player.assets.masteries.push({ id: cardId, charges: capacity });
           lines.push(`Took bonus Temporal Mastery ${name}`);
         }
@@ -331,7 +332,7 @@ export function resolveDecision(draft: GameState, cardId: string | null, how?: D
       }
       case 'keepAgenda': {
         // RD-94 / RD-96: at the limit, the player chooses which Agenda returns to the deck bottom.
-        if (player.assets.agendas.length >= draft.config.maxActiveAgendas) {
+        if (player.assets.agendas.length >= agendaLimitOf(draft, pi)) {
           if (!replace || !player.assets.agendas.includes(replace)) throw new RuleError('You hold the most Agendas: choose one to return (or take none).');
           player.assets.agendas = player.assets.agendas.filter((x) => x !== replace);
           draft.supply.agendaDeck.push(replace);

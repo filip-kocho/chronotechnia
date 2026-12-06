@@ -32,12 +32,12 @@ export function spendCharge(player: PlayerState, masteryId: string): void {
 }
 
 /** Fire every charged Triggered Mastery with an effect-list hook of this kind. Returns log lines. */
-export function triggerEffects(draft: GameState, playerIndex: number, kind: 'onProjectComplete' | 'onPass' | 'onDeploy'): string[] {
+export function triggerEffects(draft: GameState, playerIndex: number, kind: 'onProjectComplete' | 'onPass' | 'onDeploy' | 'onReturn'): string[] {
   const player = draft.players[playerIndex] as PlayerState;
   const lines: string[] = [];
   for (const { owned, card, hook } of chargedWithHook(player, kind)) {
     spendCharge(player, owned.id);
-    const fx = applyEffects(draft, playerIndex, (hook as { effects: Parameters<typeof applyEffects>[2] }).effects);
+    const fx = applyEffects(draft, playerIndex, (hook as { effects: Parameters<typeof applyEffects>[2] }).effects, owned.id);
     lines.push(`Mastery ${card.name} triggered: ${fx.join(', ')} (${owned.charges} charge${owned.charges === 1 ? '' : 's'} left)`);
   }
   return lines;
@@ -51,6 +51,6 @@ export function useInstant(draft: GameState, cardId: string): string[] {
   const card = getMastery(cardId);
   if (card.type !== 'instant' || !card.effects) throw new RuleError(`${card.name} is not an Instant Mastery.`);
   spendCharge(player, cardId);
-  const fx = applyEffects(draft, draft.currentPlayer, card.effects);
+  const fx = applyEffects(draft, draft.currentPlayer, card.effects, cardId);
   return [`Invoked Mastery ${card.name}: ${fx.join(', ')} (${owned.charges} left)`];
 }

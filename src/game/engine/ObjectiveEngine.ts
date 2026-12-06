@@ -62,7 +62,7 @@ export function achievementLp(state: GameState, playerIndex: number): number {
 export function agendaScore(state: GameState, playerIndex: number, card: AgendaCard): number {
   const s = card.scoring;
   if (s.kind === 'threshold') return allMet(state, playerIndex, s.requires) ? s.lp : 0;
-  return Math.min(s.max, metricValue(state, playerIndex, s.metric) * s.lpEach);
+  return metricValue(state, playerIndex, s.metric) * s.lpEach; // RD-100: no maximum
 }
 
 export function agendasScore(state: GameState, playerIndex: number): number {

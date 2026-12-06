@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCard } from '../data/cards';
 import { playBotTurn } from '../ai/Bot';
 import { createGame } from '../engine/GameEngine';
+import { agendaLimitOf, handLimitOf } from '../engine/PassiveEngine'; // RD-101: Technologies can raise them
 import type { GameState } from '../types/game';
 
 /** Every RD-90 / RD-93 / RD-94 / RD-99 limit, checked on a whole game state. Returns the broken rules. */
@@ -13,13 +14,13 @@ function broken(s: GameState): string[] {
       const types = ids.map((id) => (getCard(id) as { type: string }).type);
       if (new Set(types).size !== types.length) out.push(`P${pi}: two ${what} of one type (${types.join(', ')})`);
     };
-    if ((a.hand?.length ?? 0) > s.config.handLimit) out.push(`P${pi}: hand ${a.hand!.length}`);
+    if ((a.hand?.length ?? 0) > handLimitOf(s, pi)) out.push(`P${pi}: hand ${a.hand!.length}`);
     typesUnique(a.artifacts, 'Artifacts');
     typesUnique(a.technologies, 'Technologies');
     typesUnique(a.facilities.map((f) => f.id), 'Facilities');
     typesUnique(a.projects.map((x) => x.id), 'Projects');
     // RD-94: at most 5 Agendas. (RD-99: no card limit depends on the number of workers.)
-    if (a.agendas.length > s.config.maxActiveAgendas) out.push(`P${pi}: ${a.agendas.length} Agendas`);
+    if (a.agendas.length > agendaLimitOf(s, pi)) out.push(`P${pi}: ${a.agendas.length} Agendas`);
   });
   return out;
 }

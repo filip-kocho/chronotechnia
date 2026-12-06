@@ -216,7 +216,7 @@ describe('Lab card worker spots', () => {
     expect(P(s, 0).inventory).toMatchObject({ materials: 0, credits: 1 });
   });
 
-  it('Scientist develops a Project stage by stage (RD-81: Facility types only gate the start); completion scores LP and TR', () => {
+  it('Scientist develops a Project stage by stage (RD-81: Facility types only gate the start); each stage scores its LP, completion adds TR (RD-100)', () => {
     const proj = PROJECTS.find((p) => p.requires.length === 1)!;
     const fac = FACILITIES.find((f) => f.type === proj.requires[0])!;
     // Without the Facility: a started Project still develops (RD-81).
@@ -230,7 +230,7 @@ describe('Lab card worker spots', () => {
     });
     s = applyAll(s, [{ type: 'MOVE_WORKER', workerId: 'p0-scientist-1', to: { zone: 'lab-card', cardId: proj.id, mode: 'operate' } }]);
     expect(P(s, 0).assets.projects[0]!.stage).toBe(4);
-    expect(P(s, 0).legacyPoints).toBe(proj.lp);
+    expect(P(s, 0).legacyPoints).toBe(4); // RD-100: a 7-LP Project pays 1 / 2 / 4 — the completion stage gives 4
     expect(s.temporalRestoration).toBe(proj.tr);
     expect(s.log.some((e) => e.text.includes('COMPLETED'))).toBe(true);
   });
@@ -274,16 +274,36 @@ describe('passive abilities', () => {
     expect(check.ok && check.plan.cost.energy).toBe(1);
   });
 
-  it('actionBonus adds to the timeline action', () => {
-    const s = withTech('Difference Engine'); // +1 K on P4
+  it('actionBonus (a Level II Facility, RD-100) adds to the timeline action', () => {
+    const s = setupGame();
+    s.players[0]!.assets.facilities.push({ id: FACILITIES.find((f) => f.name === 'Field Laboratory')!.id, level: 2 }); // +1 K on P4
     s.players[0]!.gateWheel.tiles = ['alpha', 'beta', 'gamma', 'delta', 'origin'];
     const r = applyAll(s, [gateCw1, moveTo('p0-explorer-1', 'P4.3')]);
     expect(P(r, 0).inventory.knowledge).toBe(2 + 2 + 1);
   });
 
-  it('tfShield ignores crowded-space Fractures', () => {
-    const s = applyAll(withTech('Herbal Pharmacopeia'), [gateCw1, moveTo('p0-explorer-1', 'P1.3')]);
-    expect(P(s, 0).inventory.tf).toBe(0);
+  it('RD-100 exchangeRate: a Technology makes its exchange cost 1 instead of 2', () => {
+    const s = withTech('Modular Assembly'); // 1 M → 1 C
+    s.config.freeRotation = true;
+    const before = { ...P(s, 0).inventory };
+    const r = applyCommand(s, { type: 'EXCHANGE', give: 'materials', get: 'credits' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(P(r.state, 0).inventory.materials).toBe(before.materials - 1);
+    expect(P(r.state, 0).inventory.credits).toBe(before.credits + 1);
+    const k = applyCommand(s, { type: 'EXCHANGE', give: 'knowledge', get: 'credits' });
+    if (k.ok) expect(P(k.state, 0).inventory.knowledge).toBe(before.knowledge - 2); // other exchanges unchanged
+  });
+
+  it('RD-100 cardSpotBonus: an Engineer taking a card spot also gains the bonus', () => {
+    const tech = TECHNOLOGIES.find((t) => t.name === 'Solar Lattice')!; // Engineer card spot: +1 E
+    const s = returning('engineer', (g) => {
+      g.players[0]!.assets.technologies.push(tech.id);
+      g.players[0]!.inventory = { materials: 9, knowledge: 9, credits: 9, energy: 0, tf: 0 };
+    });
+    const r = applyAll(s, [{ type: 'MOVE_WORKER', workerId: 'p0-engineer-1', to: { zone: 'lab-card', cardId: tech.id, mode: 'operate' } }]);
+    expect(r.log.some((e) => e.text.includes('Card-spot bonus'))).toBe(true);
+    expect(P(r, 0).legacyPoints).toBe(tech.requires.length); // RD-100: activation LP = required Artifact types
   });
 
   it('returnBonus adds to the profession-track reward', () => {
@@ -326,12 +346,12 @@ describe('RD-55 open market cards', () => {
   const two = [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }];
   const pass = { type: 'PASS_MOVEMENT' } as const;
 
-  it('defaults scale with the player count: markets = players + 1, Agendas = 5 (RD-94), TR = 6 × players', () => {
+  it('defaults scale with the player count: markets = players + 1, Agendas = 5 (RD-94), TR = 5 × players (RD-100)', () => {
     const s3 = createGame({ seed: 1, players: [...two, { name: 'C', color: '#f00' }] });
     expect(s3.supply.technologyMarket).toHaveLength(4);
     expect(s3.supply.facilityMarket).toHaveLength(4);
     expect(s3.config.maxActiveAgendas).toBe(5);
-    expect(s3.config.trTarget).toBe(18);
+    expect(s3.config.trTarget).toBe(15);
     expect(s3.config).toMatchObject({ tfPenaltyPerFracture: 1, achievementFirstBonus: 0, passContamination: true });
   });
 

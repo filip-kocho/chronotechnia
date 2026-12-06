@@ -43,10 +43,19 @@ export type Effect =
   | { op: 'cleanseWheels'; amount: number }
   | { op: 'lp'; amount: number }
   | { op: 'tr'; amount: number }
-  /** Gain `pile` for each owned asset of a category, up to `max` times. */
-  | { op: 'gainPer'; pile: PileSpec; per: CardCategory; max: number };
+  /** Gain `pile` for each owned asset of a category (up to `max` times when given). */
+  | { op: 'gainPer'; pile: PileSpec; per: CardCategory; max?: number }
+  /** RD-100: add `amount` charges to each of the player's other Temporal Masteries (up to their capacity). */
+  | { op: 'rechargeMastery'; amount: number }
+  /** RD-101: discard up to `max` TF from your supply and gain 1 LP for each. */
+  | { op: 'tfToLp'; max: number };
 
-/** Ongoing modifiers. Handled in engine/PassiveEngine.ts. */
+/**
+ * Ongoing modifiers. Handled in engine/PassiveEngine.ts.
+ * RD-100 themes: Technologies work on the player's own board (wheels, exchange, return track, card spots);
+ * Facilities on the main board's actions (action bonuses, build discounts); Temporal Masteries on time (rings,
+ * Fractures, returns, other Masteries — see MasteryHook).
+ */
 export type Passive =
   /** Extra reward whenever the owner resolves a timeline action. */
   | { kind: 'actionBonus'; action: ActionId; pile: PileSpec }
@@ -57,7 +66,23 @@ export type Passive =
   /** Reduces resource costs of researching / building / developing by `amount`. */
   | { kind: 'discount'; category: 'technology' | 'facility' | 'project'; amount: number }
   /** Ignore Temporal Fractures printed on crowded worker spaces. */
-  | { kind: 'tfShield' };
+  | { kind: 'tfShield' }
+  /** RD-101: a personal free exchange — 1 `give` → 1 `get` (improves or adds to the board's exchanges). */
+  | { kind: 'exchange'; give: ExchangeResource; get: ExchangeResource }
+  /** RD-100: extra reward when one of your `profession` workers takes a card spot in your laboratory. */
+  | { kind: 'cardSpotBonus'; profession: Profession; pile: PileSpec }
+  /** RD-101: card-spot operations in your laboratory cost `amount` resource less. */
+  | { kind: 'cardSpotDiscount'; amount: number }
+  /** RD-101: collecting your selected sector of this wheel also gains `pile`. */
+  | { kind: 'collectBonus'; mechanism: 'gate' | 'profession'; pile: PileSpec }
+  /** RD-101: collecting your selected sector of this wheel also collects the next sector (clockwise). */
+  | { kind: 'collectNext'; mechanism: 'gate' | 'profession' }
+  /** RD-101: a worker leaving your return track for the Past gains `pile`. */
+  | { kind: 'deployBonus'; pile: PileSpec }
+  /** RD-101: card capacity — hand cards, Agendas, Mastery charges, or one more card seen when drawing. */
+  | { kind: 'capacity'; what: 'hand' | 'agendas' | 'masteryCharges' | 'artifactDraw' | 'masteryDraw' | 'projectDraw'; amount: number };
+
+export type ExchangeResource = 'materials' | 'knowledge' | 'credits' | 'energy';
 
 export interface Operation {
   cost: PileSpec;
@@ -95,6 +120,8 @@ export interface FacilityCard extends CardBase {
   cost: PileSpec;
   level1: Operation;
   upgradeCost: PileSpec;
+  /** RD-100: resolved when the Facility is upgraded to Level II. */
+  upgradeEffects: Effect[];
   level2: Operation;
   /** Active only while the Facility is at Level II. */
   advanced: Passive;
@@ -109,7 +136,9 @@ export interface ProjectCard extends CardBase {
   requires: FacilityType[];
   /** Initiation effects (on acquisition). */
   initiation: Effect[];
+  /** RD-100: each development stage pays its cost and gains its Legacy Points (effects); no other stage gains. */
   stages: Record<ProjectStageName, Operation>;
+  /** Total LP over the three stages (RD-100: earned stage by stage, not at completion). */
   lp: number;
   tr: number;
 }
@@ -132,7 +161,9 @@ export type MasteryHook =
   | { kind: 'absorbCollectedTf'; amount: number }
   | { kind: 'onProjectComplete'; effects: Effect[] }
   | { kind: 'onPass'; effects: Effect[] }
-  | { kind: 'onDeploy'; effects: Effect[] };
+  | { kind: 'onDeploy'; effects: Effect[] }
+  /** RD-100: a worker comes home to its return track (from the Future). */
+  | { kind: 'onReturn'; effects: Effect[] };
 
 export interface MasteryCard extends CardBase {
   category: 'mastery';
@@ -186,7 +217,8 @@ export type AgendaTheme = (typeof AGENDA_THEMES)[number];
 
 export type AgendaScoring =
   | { kind: 'threshold'; requires: Condition[]; lp: number }
-  | { kind: 'per'; metric: Metric; lpEach: number; max: number };
+  /** RD-100: no "max" — every counted item scores. */
+  | { kind: 'per'; metric: Metric; lpEach: number };
 
 export interface AgendaCard extends CardBase {
   category: 'agenda';

@@ -65,7 +65,11 @@ export function effectText(e: Effect): string {
     case 'tr':
       return `▲${e.amount} TR`;
     case 'gainPer':
-      return `${gainText(e.pile)} per ${CATEGORY_PLURAL[e.per]} (max ${e.max})`;
+      return `${gainText(e.pile)} per ${CATEGORY_PLURAL[e.per]}${e.max !== undefined ? ` (max ${e.max})` : ''}`;
+    case 'rechargeMastery':
+      return `+${e.amount} charge on each other Mastery`;
+    case 'tfToLp':
+      return `discard up to ${e.max} TF: ▲1 LP each`;
   }
 }
 
@@ -98,6 +102,30 @@ export function passiveText(p: Passive): string {
       return `${CATEGORY_PLURAL[p.category]} costs −${p.amount}`;
     case 'tfShield':
       return 'Ignore Fractures printed on crowded spaces';
+    case 'exchange': {
+      // RD-101: icons, not letters ("1M → 1C").
+      const better = (p.give === 'materials' || p.give === 'knowledge') && p.get === 'credits';
+      return `Exchange: 1${SHORT[p.give]} → 1${SHORT[p.get]}${better ? ' (instead of 2)' : ''}, any time on your turn`;
+    }
+    case 'cardSpotBonus':
+      return `${PROF[p.profession]} taking a card spot in your Lab: also ${gainText(p.pile)}`;
+    case 'cardSpotDiscount':
+      return `Card spots in your Lab cost ${p.amount} resource less`;
+    case 'collectBonus':
+      return `Collecting your ${MECH[p.mechanism]} sector: also ${gainText(p.pile)}`;
+    case 'collectNext':
+      return `Collecting your ${MECH[p.mechanism]} sector: also collect the next sector`;
+    case 'deployBonus':
+      return `A worker leaving your return track: ${gainText(p.pile)}`;
+    case 'capacity':
+      return {
+        hand: `Your hand holds ${p.amount} more card`,
+        agendas: `You may hold ${p.amount} more Agenda`,
+        masteryCharges: `Your Masteries hold ${p.amount} more charge`,
+        artifactDraw: `Excavation: see ${p.amount} more Artifact`,
+        masteryDraw: `Temporal Anomaly: see ${p.amount} more Mastery`,
+        projectDraw: `Future: see ${p.amount} more Project`,
+      }[p.what];
   }
 }
 
@@ -120,6 +148,8 @@ export function hookText(h: MasteryHook): string {
       return `When you pass: ${effectsText(h.effects)}`;
     case 'onDeploy':
       return `When a worker leaves the Lab for the Past: ${effectsText(h.effects)}`;
+    case 'onReturn':
+      return `When a worker returns from the Future: ${effectsText(h.effects)}`;
   }
 }
 
@@ -263,7 +293,7 @@ function eachText(m: Metric): string {
 
 export function agendaText(s: AgendaScoring): string {
   if (s.kind === 'threshold') return `${s.lp} LP: ${conditionsText(s.requires)}`;
-  return `${s.lpEach} LP for ${eachText(s.metric)}, up to ${s.max} LP.`;
+  return `${s.lpEach} LP for ${eachText(s.metric)}.`;
 }
 
 export function enhancementText(e: EnhancementEffect): string {

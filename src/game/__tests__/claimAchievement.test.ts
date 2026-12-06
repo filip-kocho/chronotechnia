@@ -11,10 +11,10 @@ const byName = (name: string) => ACHIEVEMENTS.find((a) => a.name === name)!.id;
 describe('RD-87 scoring an Achievement during your turn', () => {
   it('lists only revealed, unclaimed Achievements the player meets right now', () => {
     const s = setupGame();
-    const applied = byName('Applied Science'); // own 1 Technology
+    const applied = byName('Applied Science'); // own 2 Technologies
     s.achievements.revealed = [applied];
     expect(claimableAchievements(s, 0)).toEqual([]);
-    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id);
+    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id, TECHNOLOGIES[6]!.id); // RD-100: Applied Science needs 2
     expect(claimableAchievements(s, 0)).toEqual([applied]);
     expect(claimableAchievements(s, 1)).toEqual([]);
   });
@@ -25,7 +25,7 @@ describe('RD-87 scoring an Achievement during your turn', () => {
     const applied = byName('Applied Science');
     const other = byName('Stockpile'); // hold 15 resources — not met
     s.achievements.revealed = [applied, other];
-    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id);
+    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id, TECHNOLOGIES[6]!.id); // RD-100: Applied Science needs 2
 
     const no = applyCommand(s, { type: 'CLAIM_ACHIEVEMENT', achievementId: other });
     expect(no.ok).toBe(false);
@@ -49,7 +49,7 @@ describe('RD-87 scoring an Achievement during your turn', () => {
     s.players[0]!.bot = true;
     const applied = byName('Applied Science');
     s.achievements.revealed = [applied];
-    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id);
+    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id, TECHNOLOGIES[6]!.id); // RD-100: Applied Science needs 2
     const { state, commands } = applyBotTurn(s);
     expect(commands.some((c) => c.type === 'CLAIM_ACHIEVEMENT' && c.achievementId === applied)).toBe(true);
     expect(state.achievements.claims[applied]).toEqual([0]);

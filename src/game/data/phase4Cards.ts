@@ -19,37 +19,39 @@ import type {
 /** Phase 4 prototype designs. Values await a balance pass (UR-23, UR-12). */
 
 const id = (prefix: string, n: number) => `${prefix}-${String(n).padStart(2, '0')}`;
-const gain = (pile: PileSpec): Effect => ({ op: 'gain', pile });
 const op = (cost: PileSpec, effects: Effect[] = []): Operation => ({ cost, effects });
 
 // ── TEMPORAL MASTERIES ──────────────────────────────────────────────────────
 type PermSpec = [name: string, flavor: string, capacity: number, hook: MasteryHook, recharge: Operation];
 type InstSpec = [name: string, flavor: string, capacity: number, effects: Effect[], recharge: Operation];
 
+// RD-100 (designer note 2026-12-06): Masteries work on time — the rings, Fractures, returns from the Future and other
+// Masteries — not on resources (Technologies) or main-board actions (Facilities).
 const PERMANENT: PermSpec[] = [
-  ["Gatekeeper's Patience", 'The Gates open for those who wait.', 3, { kind: 'freeNotch', mechanism: 'gate' }, op({ energy: 1 })],
-  ['Shared Rhythm', 'Every wheel turns to your beat.', 3, { kind: 'freeNotch', mechanism: 'profession' }, op({ credits: 1 })],
   ['Future Sight', 'Tomorrow, nudged gently.', 2, { kind: 'freeNotch', mechanism: 'future' }, op({ materials: 1, knowledge: 1 })],
-  ["Excavator's Instinct", 'You know where to dig.', 3, { kind: 'actionBonus', action: 'P1', pile: { materials: 1 } }, op({ knowledge: 1 })],
-  ['Quarry Memory', 'The stone remembers being moved.', 2, { kind: 'actionBonus', action: 'P3', pile: { materials: 2 } }, op({ energy: 1 })],
-  ["Archivist's Echo", 'Pages you have not read yet.', 2, { kind: 'actionBonus', action: 'P4', pile: { knowledge: 2 } }, op({ credits: 1 })],
-  ['Grant Whisperer', 'Patrons hear you before you ask.', 2, { kind: 'actionBonus', action: 'M3', pile: { credits: 2 } }, op({ knowledge: 1 })],
-  ['Homecoming', 'Explorers return with full packs.', 3, { kind: 'returnBonus', profession: 'explorer', pile: { materials: 2 } }, op({ energy: 1 })],
-  ['Laboratory Recall', 'Notes from a trip you did not take.', 3, { kind: 'returnBonus', profession: 'scientist', pile: { knowledge: 2 } }, op({ credits: 1 })],
-  ['Chronal Rest', 'Sleep outside of time.', 3, { kind: 'returnBonus', profession: 'chronomancer', pile: { energy: 2 } }, op({ knowledge: 1 }, [{ op: 'removeTf', amount: 1 }])],
+  ['Turning of the Rings', 'The rings move when you ask.', 3, { kind: 'freeNotch', mechanism: 'future' }, op({ energy: 1 })],
+  ['Hand on the Dial', 'A touch, and the hour shifts.', 4, { kind: 'freeNotch', mechanism: 'future' }, op({ credits: 2 })],
+  ['Fracture Ward', 'Cracks slide off you.', 4, { kind: 'absorbCollectedTf', amount: 1 }, op({ credits: 1 })],
+  ['Homecoming', 'Travellers return lighter.', 3, { kind: 'onReturn', effects: [{ op: 'removeTf', amount: 1 }] }, op({ energy: 1 })],
+  ['Chronal Rest', 'Sleep outside of time.', 3, { kind: 'onReturn', effects: [{ op: 'cleanseWheels', amount: 2 }] }, op({ knowledge: 1 })],
+  ['Echo of Return', 'Every homecoming is remembered.', 2, { kind: 'onReturn', effects: [{ op: 'lp', amount: 1 }] }, op({ knowledge: 1, energy: 1 })],
+  ['Stilled Crowd', 'The crowd parts, and time with it.', 5, { kind: 'shieldSpaceTf' }, op({ credits: 2 })],
+  ["Timekeeper's Resonance", 'One clock winds the others.', 2, { kind: 'onReturn', effects: [{ op: 'rechargeMastery', amount: 1 }] }, op({ credits: 1, knowledge: 1 })],
+  // RD-101: Temporal Restoration comes only from Projects — no Mastery changes TR.
+  ['Restoration Vigil', 'Each finished work steadies the timeline.', 2, { kind: 'onProjectComplete', effects: [{ op: 'removeTf', amount: 3 }] }, op({ knowledge: 1, energy: 1 })],
 ];
 
 const INSTANT: InstSpec[] = [
-  ['Borrowed Hour', 'Repay it later. Probably.', 2, [gain({ energy: 3 })], op({ knowledge: 1 })],
-  ['Stolen Afternoon', 'Work done in a moment that never happened.', 2, [gain({ materials: 3 })], op({ energy: 1 })],
-  ['Paradox Loan', 'Money from a future you.', 2, [gain({ credits: 4, tf: 1 })], op({ knowledge: 1 })],
+  ['Borrowed Hour', 'Repay it later. Probably.', 2, [{ op: 'rechargeMastery', amount: 1 }], op({ knowledge: 1 })],
+  ['Stolen Afternoon', 'Work done in a moment that never happened.', 2, [{ op: 'cleanseWheels', amount: 2 }, { op: 'removeTf', amount: 1 }], op({ energy: 1 })],
+  ['Paradox Loan', 'Pay back the future, one crack at a time.', 1, [{ op: 'tfToLp', max: 3 }], op({ knowledge: 2, credits: 1 })],
   ['Mend the Seam', 'A stitch in time.', 2, [{ op: 'removeTf', amount: 2 }], op({ energy: 1 })],
   ['Rewind the Gears', 'Back one tooth, and back again.', 2, [{ op: 'cleanseWheels', amount: 3 }], op({ materials: 1 })],
-  ['Flash of Insight', 'The answer arrives before the question.', 2, [gain({ knowledge: 3 })], op({ credits: 1 })],
-  ['Moment of Clarity', 'Everything, briefly, makes sense.', 1, [gain({ materials: 1, knowledge: 1, energy: 1 })], op({}, [{ op: 'removeTf', amount: 1 }])],
+  ['Second Wind of Time', 'The hours fill up again.', 1, [{ op: 'rechargeMastery', amount: 2 }], op({ credits: 2 })],
+  ['Moment of Clarity', 'Everything, briefly, makes sense.', 1, [{ op: 'removeTf', amount: 1 }, { op: 'cleanseWheels', amount: 1 }, { op: 'lp', amount: 1 }], op({}, [{ op: 'removeTf', amount: 1 }])],
   ['Echo of Triumph', 'A celebration borrowed from history.', 1, [{ op: 'lp', amount: 2 }], op({ knowledge: 2, energy: 1 })],
-  ['Temporal Arbitrage', 'Buy in the Past, sell in the Future.', 1, [{ op: 'gainPer', pile: { credits: 1 }, per: 'technology', max: 4 }], op({ knowledge: 1 })],
-  ['Fold Time', 'Two hours in one, at a price.', 2, [gain({ energy: 2, knowledge: 2, tf: 1 })], op({ materials: 1 })],
+  ['Undo a Mistake', 'It never happened. Officially.', 1, [{ op: 'removeTf', amount: 3 }], op({ knowledge: 2 })],
+  ['Fold Time', 'Two hours in one, at a price.', 2, [{ op: 'cleanseWheels', amount: 2 }, { op: 'rechargeMastery', amount: 1 }], op({ materials: 1 })],
 ];
 
 const TRIGGERED: PermSpec[] = [
@@ -57,11 +59,11 @@ const TRIGGERED: PermSpec[] = [
   ['Fracture Sink', 'Cracks drain away from you.', 2, { kind: 'absorbCollectedTf', amount: 2 }, op({ knowledge: 1 })],
   ['Clean Hands', 'You never touch the broken parts.', 3, { kind: 'absorbCollectedTf', amount: 1 }, op({ credits: 1 }, [{ op: 'removeTf', amount: 1 }])],
   ['Monument Memory', 'Every completion echoes.', 2, { kind: 'onProjectComplete', effects: [{ op: 'lp', amount: 3 }] }, op({ credits: 2 })],
-  ['Restoration Echo', 'Healing spreads from finished work.', 2, { kind: 'onProjectComplete', effects: [{ op: 'removeTf', amount: 2 }, gain({ credits: 2 })] }, op({ knowledge: 1 })],
-  ['Patient Observer', 'Waiting is also research.', 2, { kind: 'onPass', effects: [gain({ energy: 2 })] }, op({ knowledge: 1 })],
-  ['Idle Hands', 'Rest repairs.', 2, { kind: 'onPass', effects: [{ op: 'removeTf', amount: 1 }, gain({ materials: 1 })] }, op({ energy: 1 })],
-  ['Departure Blessing', 'Every journey begins with a lesson.', 3, { kind: 'onDeploy', effects: [gain({ knowledge: 1 })] }, op({ credits: 1 })],
-  ['Expedition Fund', 'Sponsors line up at the Gate.', 3, { kind: 'onDeploy', effects: [gain({ credits: 1, materials: 1 })] }, op({ knowledge: 1 })],
+  ['Restoration Echo', 'Healing spreads from finished work.', 2, { kind: 'onProjectComplete', effects: [{ op: 'removeTf', amount: 2 }, { op: 'cleanseWheels', amount: 2 }] }, op({ knowledge: 1 })],
+  ['Patient Observer', 'Waiting is also research.', 2, { kind: 'onPass', effects: [{ op: 'rechargeMastery', amount: 1 }] }, op({ knowledge: 1 })],
+  ['Idle Hands', 'Rest repairs.', 2, { kind: 'onPass', effects: [{ op: 'removeTf', amount: 1 }, { op: 'cleanseWheels', amount: 1 }] }, op({ energy: 1 })],
+  ['Departure Blessing', 'Every journey begins clean.', 3, { kind: 'onDeploy', effects: [{ op: 'removeTf', amount: 1 }] }, op({ credits: 1 })],
+  ['Echo of Departure', 'History notes who left first.', 2, { kind: 'onDeploy', effects: [{ op: 'lp', amount: 1 }] }, op({ knowledge: 1, credits: 1 })],
   ["Wayfarer's Ward", 'Leaving cleans the machine.', 3, { kind: 'onDeploy', effects: [{ op: 'cleanseWheels', amount: 1 }] }, op({ energy: 1 }, [{ op: 'removeTf', amount: 1 }])],
 ];
 
@@ -99,43 +101,44 @@ const M = {
 export const ACHIEVEMENT_LP: Record<AchievementTier, number> = { accessible: 3, intermediate: 5, ambitious: 8 };
 
 type AchSpec = [name: string, flavor: string, requires: Condition[]];
+// RD-100 (designer note 2026-12-06): requirements raised a step (e.g. 3 Artifacts instead of 2).
 const ACHIEVEMENT_SPECS: Record<AchievementTier, AchSpec[]> = {
   accessible: [
-    ['First Excavations', 'The past yields its first secrets.', [atLeast(owned('artifact'), 2)]],
-    ['Applied Science', 'Knowledge put to work.', [atLeast(owned('technology'), 1)]],
-    ['Groundbreaking', 'The first stone of a new age.', [atLeast(owned('facility'), 1)]],
-    ['Visionary', 'A plan for the Future.', [atLeast(owned('project'), 1)]],
-    ['Growing Institute', 'More hands, more history.', [atLeast(M.workers, 7)]],
-    ['Curator', 'A collection worth visiting.', [atLeast(distinct('artifact'), 3)]],
-    ['Stockpile', 'Prepared for anything.', [atLeast(M.resources, 15)]],
-    ['Temporal Adept', 'The first lesson of time.', [atLeast(owned('mastery'), 1)]],
-    ['Wheelwright', 'The machine, improved.', [atLeast(owned('enhancement'), 1)]],
-    ['Field Teams', 'A second team takes the field.', [atLeast(M.maxProf, 2)]],
+    ['First Excavations', 'The past yields its first secrets.', [atLeast(owned('artifact'), 3)]],
+    ['Applied Science', 'Knowledge put to work.', [atLeast(owned('technology'), 2)]],
+    ['Groundbreaking', 'The first stones of a new age.', [atLeast(owned('facility'), 2)]],
+    ['Visionary', 'Plans for the Future.', [atLeast(owned('project'), 2)]],
+    ['Growing Institute', 'More hands, more history.', [atLeast(M.workers, 8)]],
+    ['Curator', 'A collection worth visiting.', [atLeast(distinct('artifact'), 4)]],
+    ['Stockpile', 'Prepared for anything.', [atLeast(M.resources, 20)]],
+    ['Temporal Adept', 'The first lessons of time.', [atLeast(owned('mastery'), 2)]],
+    ['Wheelwright', 'The machine, improved.', [atLeast(owned('enhancement'), 2)]],
+    ['Field Teams', 'A third team takes the field.', [atLeast(M.maxProf, 3)]],
   ],
   intermediate: [
-    ['Research Network', 'Ideas that talk to each other.', [atLeast(owned('technology'), 3)]],
-    ['Industrial Base', 'Production, then perfection.', [atLeast(owned('facility'), 2), atLeast(M.level2, 1)]],
-    ['Restoration Begins', 'Something is whole again.', [atLeast(M.completed, 1)]],
+    ['Research Network', 'Ideas that talk to each other.', [atLeast(owned('technology'), 4)]],
+    ['Industrial Base', 'Production, then perfection.', [atLeast(owned('facility'), 3), atLeast(M.level2, 2)]],
+    ['Restoration Begins', 'Something is whole again.', [atLeast(M.completed, 1), atLeast(owned('project'), 2)]],
     ['Broad Discovery', 'Every kind of relic, found.', [atLeast(distinct('artifact'), 5)]],
-    ['Polymath', 'Three sciences, one mind.', [atLeast(distinct('technology'), 3)]],
-    ['Workforce', 'An institute of ten.', [atLeast(M.workers, 10)]],
-    ['Stable Timeline', 'Progress without paradox.', [atLeast({ m: 'projectsAtStage', stage: 3 }, 1), atMost(M.tf, 1)]],
-    ['Master of Moments', 'Time, held in reserve.', [atLeast(owned('mastery'), 2), atLeast(M.charged, 2)]],
-    ['Machine Tuner', 'Every notch, considered.', [atLeast(owned('enhancement'), 2)]],
-    ['Infrastructure', 'Three pillars of a city.', [atLeast(distinct('facility'), 3)]],
+    ['Polymath', 'Four sciences, one mind.', [atLeast(distinct('technology'), 4)]],
+    ['Workforce', 'An institute of eleven.', [atLeast(M.workers, 11)]],
+    ['Stable Timeline', 'Progress without paradox.', [atLeast({ m: 'projectsAtStage', stage: 3 }, 2), atMost(M.tf, 1)]],
+    ['Master of Moments', 'Time, held in reserve.', [atLeast(owned('mastery'), 3), atLeast(M.charged, 3)]],
+    ['Machine Tuner', 'Every notch, considered.', [atLeast(owned('enhancement'), 3)]],
+    ['Infrastructure', 'Four pillars of a city.', [atLeast(distinct('facility'), 4)]],
   ],
   ambitious: [
     ['Renaissance', 'Three restorations.', [atLeast(M.completed, 3)]],
-    ['Grand Engineering', 'Three advanced facilities.', [atLeast(M.level2, 3)]],
+    ['Grand Engineering', 'Four advanced facilities.', [atLeast(M.level2, 4)]],
     ['Full Spectrum', 'All five sciences.', [atLeast(distinct('technology'), 5)]],
-    ['Great Institute', 'Thirteen minds, one purpose.', [atLeast(M.workers, 13)]],
-    ['Paradox Free', 'Restored, and unbroken.', [atLeast(M.completed, 2), atMost(M.tf, 0)]],
-    // RD-90: at most 5 Artifacts (one per type) — was 7 Artifacts.
-    ['Hoard of Ages', 'A museum of everything.', [atLeast(owned('artifact'), 5), atLeast(owned('technology'), 3)]],
-    ['Chrono Sovereign', 'Time answers to you.', [atLeast(owned('mastery'), 4)]],
-    ['Clockwork Perfection', 'A machine without flaw.', [atLeast(owned('enhancement'), 4)]],
-    ['Many Restorations', 'Three disciplines, restored.', [atLeast(M.disciplines, 3)]],
-    ['Civic Pillars', 'A city of institutions.', [atLeast(owned('facility'), 5)]],
+    ['Great Institute', 'Fifteen minds, one purpose.', [atLeast(M.workers, 15)]],
+    ['Paradox Free', 'Restored, and unbroken.', [atLeast(M.completed, 3), atMost(M.tf, 0)]],
+    // RD-90: at most 5 Artifacts (one per type).
+    ['Hoard of Ages', 'A museum of everything.', [atLeast(owned('artifact'), 5), atLeast(owned('technology'), 4)]],
+    ['Chrono Sovereign', 'Time answers to you.', [atLeast(owned('mastery'), 5)]],
+    ['Clockwork Perfection', 'A machine without flaw.', [atLeast(owned('enhancement'), 5)]],
+    ['Many Restorations', 'Four disciplines, restored.', [atLeast(M.disciplines, 4)]],
+    ['Civic Pillars', 'A city of institutions.', [atLeast(owned('facility'), 5), atLeast(M.level2, 2)]],
   ],
 };
 
@@ -154,7 +157,8 @@ export const ACHIEVEMENTS: AchievementCard[] = (['accessible', 'intermediate', '
 // ── PRIVATE RESEARCH AGENDAS ────────────────────────────────────────────────
 type AgendaSpec = [name: string, flavor: string, scoring: AgendaScoring];
 const threshold = (requires: Condition[], lp: number): AgendaScoring => ({ kind: 'threshold', requires, lp });
-const per = (metric: Metric, lpEach: number, max: number): AgendaScoring => ({ kind: 'per', metric, lpEach, max });
+// RD-100: no "max X" on Agendas — every counted item scores.
+const per = (metric: Metric, lpEach: number): AgendaScoring => ({ kind: 'per', metric, lpEach });
 
 const AGENDA_SPECS: Record<AgendaTheme, AgendaSpec[]> = {
   specialization: [
@@ -166,23 +170,23 @@ const AGENDA_SPECS: Record<AgendaTheme, AgendaSpec[]> = {
     ['Temporal Specialist', 'Mend time itself.', threshold([atLeast({ m: 'completedOfDiscipline', discipline: 'temporal' }, 1)], 9)],
   ],
   diversification: [
-    ['Cabinet of Curiosities', 'One of everything.', per(distinct('artifact'), 2, 10)],
+    ['Cabinet of Curiosities', 'One of everything.', per(distinct('artifact'), 2)],
     ['Generalist', 'Breadth over depth.', threshold([atLeast(distinct('technology'), 4)], 10)],
     ['Mixed Economy', 'Diverse institutions endure.', threshold([atLeast(distinct('facility'), 4)], 12)],
     ['Many Fronts', 'Restore on every front.', threshold([atLeast(M.disciplines, 3)], 15)],
     ['Renaissance Mind', 'Balance in all things.', threshold([atLeast(distinct('artifact'), 3), atLeast(distinct('technology'), 3), atLeast(distinct('facility'), 3)], 15)],
   ],
   reconstruction: [
-    ['Master Builder', 'Finish what you start.', per(M.completed, 4, 16)],
-    ['Steady Progress', 'Every stage counts.', per({ m: 'projectsAtStage', stage: 2 }, 2, 10)],
+    ['Master Builder', 'Finish what you start.', per(M.completed, 4)],
+    ['Steady Progress', 'Every stage counts.', per({ m: 'projectsAtStage', stage: 2 }, 2)],
     ['Grand Portfolio', 'Many plans in motion.', threshold([atLeast(owned('project'), 4)], 8)],
     ['Age of Restoration', 'Four restorations.', threshold([atLeast(M.completed, 4)], 18)],
     ['Almost There', 'Implementation is half the battle.', threshold([atLeast({ m: 'projectsAtStage', stage: 3 }, 3)], 10)],
   ],
   industry: [
-    ['Advanced Industry', 'Level II everywhere.', per(M.level2, 3, 12)],
+    ['Advanced Industry', 'Level II everywhere.', per(M.level2, 3)],
     ['Industrial Sprawl', 'Build, build, build.', threshold([atLeast(owned('facility'), 4)], 10)],
-    ['Patent Portfolio', 'Own the ideas.', per(owned('technology'), 2, 12)],
+    ['Patent Portfolio', 'Own the ideas.', per(owned('technology'), 2)],
     ['Busy Laboratory', 'Every station staffed.', threshold([atLeast(M.spots, 4)], 8)],
     ['Applied Research', 'From bench to factory.', threshold([atLeast(ofType('facility', 'engineering'), 1), atLeast(ofType('facility', 'research'), 1)], 6)],
   ],
@@ -190,15 +194,15 @@ const AGENDA_SPECS: Record<AgendaTheme, AgendaSpec[]> = {
     ['Large Institute', 'Strength in numbers.', threshold([atLeast(M.workers, 12)], 10)],
     ['Specialist Corps', 'Four of a kind.', threshold([atLeast(M.maxProf, 4)], 8)],
     ['Full Complement', 'Every post filled.', threshold([atLeast(M.workers, 15)], 15)],
-    ['Wealthy Patrons', 'Leave a fortune behind.', per(M.resources, 1, 8)],
+    ['Wealthy Patrons', 'Leave a fortune behind.', per(M.resources, 1)],
     ['Lean Operation', 'Small, and unbroken.', threshold([atMost(M.workers, 7), atMost(M.tf, 1)], 10)],
   ],
   fractures: [
     ['Embrace the Fracture', 'Live with the cracks.', threshold([atLeast(M.tf, 5)], 15)],
     ['Pristine Timeline', 'Not a single crack.', threshold([atMost(M.tf, 0)], 10)],
     ['Charged Reserves', 'Time banked for later.', threshold([atLeast(M.charged, 3)], 9)],
-    ['Temporal Scholar', 'Collect the masteries.', per(owned('mastery'), 3, 12)],
-    ['Machine Whisperer', 'Your wheels, perfected.', per(owned('enhancement'), 3, 12)],
+    ['Temporal Scholar', 'Collect the masteries.', per(owned('mastery'), 3)],
+    ['Machine Whisperer', 'Your wheels, perfected.', per(owned('enhancement'), 3)],
   ],
 };
 

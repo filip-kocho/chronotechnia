@@ -7,6 +7,7 @@ import { formatPile } from '../../game/engine/ResourceEngine';
 import { activePassives } from '../../game/engine/PassiveEngine';
 import { playableFromHand } from '../../game/engine/DecisionEngine';
 import { roomFor, TYPES_PER_CATEGORY } from '../../game/engine/CardLimits';
+import { agendaLimitOf, handLimitOf } from '../../game/engine/PassiveEngine';
 import { GiveUpChooser, swapNote } from './GiveUpChooser';
 import { useGameStore } from '../../game/state/gameStore';
 import type { AnyCategory } from '../../game/types/cards';
@@ -123,7 +124,7 @@ export function AssetsPanel({
   /** RD-90 / RD-99: how many cards of this category the player may own (one per type, 5 types). */
   const limitOf = (category: AnyCategory): { cap: number; why: string } | null => {
     // RD-94: at most 5 private Agendas and 5 scored Achievements.
-    if (category === 'agenda') return { cap: game.config.maxActiveAgendas, why: 'to take another, choose one to return to the deck' };
+    if (category === 'agenda') return { cap: agendaLimitOf(game, playerIndex), why: 'to take another, choose one to return to the deck' };
     if (category === 'achievement') return { cap: game.config.maxAchievements ?? 5, why: 'no more Achievements can be scored' };
     if (!game.config.cardLimits) return null;
     const noun: Partial<Record<AnyCategory, string>> = { artifact: 'Artifact', technology: 'Technology', facility: 'Facility', project: 'Project' };
@@ -174,7 +175,7 @@ export function AssetsPanel({
                 : 'Hand: reserved Technologies, Facilities and Projects. Use them at M1 / M2 / the Future at full cost.'
             }
           >
-            <Hand size={13} /> Hand <span className="text-slate-500">{hand.length}/{game.config.handLimit}</span>
+            <Hand size={13} /> Hand <span className="text-slate-500">{hand.length}/{handLimitOf(game, playerIndex)}</span>
             {mine && playable.size > 0 && <span className="normal-case tracking-normal text-brass-100">· {playable.size} ready to {game.config.freeHandPlay ? "play" : "use"}</span>}
           </h4>
           {choosing && (

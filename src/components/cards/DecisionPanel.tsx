@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { agendaLimitOf, handLimitOf } from '../../game/engine/PassiveEngine';
 import { Ban, Check, Hand } from 'lucide-react';
 import { decisionOptions, type DecisionOption } from '../../game/engine/DecisionEngine';
 import { formatPile } from '../../game/engine/ResourceEngine';
@@ -87,12 +88,12 @@ export function DecisionPanel({ game }: { game: GameState }) {
         <p className="text-[11px] text-slate-400">
           {pending.kind === 'keepBonus' ? '' : pending.fromDeck ? 'Revealed from the deck; the rest go to the bottom.' : 'From the face-up market; its place refills at the start of the next round.'}
           {pending.discount > 0 && ` Building from the market gets −${pending.discount} ${pending.discountResource ?? 'on any resource'}.`}
-          {handMode && science && ` Or reserve one market card into your hand (hand ${hand}/${game.config.handLimit}${hand >= game.config.handLimit ? ' — full: you will discard one' : ''}); hand cards are built here later at full cost.`}
-          {handMode && pending.kind === 'keepProject' && ` Start a Project now (you must own its Facility types) or reserve it into your hand (${hand}/${game.config.handLimit}); hand Projects can be started here later.`}
+          {handMode && science && ` Or reserve one market card into your hand (hand ${hand}/${handLimitOf(game, game.currentPlayer)}${hand >= handLimitOf(game, game.currentPlayer) ? ' — full: you will discard one' : ''}); hand cards are built here later at full cost.`}
+          {handMode && pending.kind === 'keepProject' && ` Start a Project now (you must own its Facility types) or reserve it into your hand (${hand}/${handLimitOf(game, game.currentPlayer)}); hand Projects can be started here later.`}
           {!handMode && science && ' Requirements need owned types only — nothing is consumed.'}
           {pending.kind === 'keepAgenda' &&
-            game.players[game.currentPlayer]!.assets.agendas.length >= game.config.maxActiveAgendas &&
-            ` You hold ${game.config.maxActiveAgendas}: choose which one to return for the new one, or take none.`}
+            game.players[game.currentPlayer]!.assets.agendas.length >= agendaLimitOf(game, game.currentPlayer) &&
+            ` You hold ${agendaLimitOf(game, game.currentPlayer)}: choose which one to return for the new one, or take none.`}
           {pending.kind === 'keepBonus' && ' A reward drawn this turn. You are at a card limit: give up one of your cards for it (to the bottom of its deck), or leave it.'}
         </p>
       </div>

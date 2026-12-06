@@ -165,7 +165,7 @@ export interface RuleConfig {
 
 /** RD-65 (designer default 2026-12-02): Temporal Restoration target = 6 × players (was 8 × players, RD-55). */
 export function defaultTrTarget(playerCount: number): number {
-  return 6 * playerCount;
+  return 5 * playerCount; // RD-100: 5 per player (each player can start up to 5 Projects, each worth at least 1 TR)
 }
 
 /** RD-55 (designer default): Technology / Facility market size and max active Agendas = players + 1. */
@@ -204,7 +204,7 @@ export const DEFAULT_CONFIG: RuleConfig = {
   passContamination: true,
   // RD-55: 1 LP lost per personal Fracture.
   tfPenaltyPerFracture: 1,
-  trTarget: 12, // 6 × players (set by makeConfig)
+  trTarget: 10, // 5 × players (RD-100; set by makeConfig)
   maxActiveAgendas: 5, // RD-94: at most 5 private Agendas (a new one replaces the oldest)
   maxAchievements: 5, // RD-94
   projectCompletion: 'lab',

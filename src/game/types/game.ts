@@ -231,7 +231,7 @@ export type Command =
   /** RD-55: pay 1 Credit per open card to replace a whole market (any time on your turn). */
   | { type: 'REFRESH_MARKET'; market: 'technology' | 'facility' | 'enhancement' }
   /** RD-76: free exchange — 2 Materials / 2 Knowledge → 1 Credit, 1 Credit → 1 Materials / 1 Knowledge. */
-  | { type: 'EXCHANGE'; give: 'materials' | 'knowledge' | 'credits'; get: 'materials' | 'knowledge' | 'credits' }
+  | { type: 'EXCHANGE'; give: 'materials' | 'knowledge' | 'credits' | 'energy'; get: 'materials' | 'knowledge' | 'credits' | 'energy' }
   /** RD-79: play a hand card into your field at any time on your turn (full cost / Project requirements). */
   | { type: 'PLAY_FROM_HAND'; cardId: string; replace?: string }
   /** RD-87: score a revealed Achievement the player meets right now (any time on their turn). */

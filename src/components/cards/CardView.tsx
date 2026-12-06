@@ -312,6 +312,11 @@ export function CardView({ cardId, compact, level, stage, charges, occupantColor
               <div className={`flex items-center gap-1.5 rounded border border-white/10 px-1.5 py-0.5 text-[11px] ${level === 2 ? 'opacity-45' : ''}`} title="Upgrade to Level II (Architect)">
                 <CircleArrowUp size={13} color="#c9b98f" aria-label="Upgrade cost" />
                 <Cost pile={card.upgradeCost} paid />
+                {card.upgradeEffects.length > 0 && (
+                  <>
+                    {' '}→ <IconText text={effectsText(card.upgradeEffects)} />
+                  </>
+                )}
               </div>
             </>
           )}
@@ -363,7 +368,8 @@ export function CardView({ cardId, compact, level, stage, charges, occupantColor
                     <Icon size={12} color={next ? '#e6dcff' : '#a99bd6'} aria-label={STAGE_NAMES[i]} />
                     <span className="min-w-0">
                       <Cost pile={op.cost} paid />
-                      {op.effects.length > 0 && !compact && (
+                      {/* RD-100: (cost) → (LP) on every stage. */}
+                      {op.effects.length > 0 && (
                         <>
                           {' '}→ <IconText text={effectsText(op.effects)} />
                         </>
@@ -380,8 +386,10 @@ export function CardView({ cardId, compact, level, stage, charges, occupantColor
             </Line>
           )}
           <div className="flex items-center justify-between text-[12px]">
-            <Lp value={card.lp} className="text-brass-100" />
-            <span className="inline-flex items-center gap-0.5 font-mono text-violet-200" title="Temporal Restoration">
+            <span className="inline-flex items-center gap-1 text-slate-400" title="Legacy Points over the three stages (earned stage by stage)">
+              Σ <Lp value={card.lp} className="text-brass-100" />
+            </span>
+            <span className="inline-flex items-center gap-0.5 font-mono text-violet-200" title="Temporal Restoration, gained on completion">
               {card.tr}
               <History size={12} aria-label="TR" />
             </span>
@@ -394,8 +402,8 @@ export function CardView({ cardId, compact, level, stage, charges, occupantColor
           <Line icon={TYPE_ICON[card.type]!} title={`${typeLabel(card.type)} ability`} color={color}>
             <IconText text={masteryText(card)} />
           </Line>
-          <div className="flex justify-center gap-1" aria-label={`${charges ?? card.capacity} of ${card.capacity} charges`} title="Charges">
-            {Array.from({ length: card.capacity }, (_, i) => (
+          <div className="flex justify-center gap-1" aria-label={`${charges ?? card.capacity} of ${Math.max(card.capacity, charges ?? 0)} charges`} title="Charges">
+            {Array.from({ length: Math.max(card.capacity, charges ?? 0) }, (_, i) => (
               <span key={i} className={`h-2.5 w-2.5 rotate-45 border border-fuchsia-300/70 ${i < (charges ?? card.capacity) ? 'bg-fuchsia-300' : 'bg-transparent'}`} />
             ))}
           </div>
@@ -433,7 +441,7 @@ export function CardView({ cardId, compact, level, stage, charges, occupantColor
             ) : (
               <>
                 <Lp value={card.scoring.lpEach} size={13} className="text-brass-100" />
-                <span className="text-[10px] text-slate-400">each, max {card.scoring.max}</span>
+                <span className="text-[10px] text-slate-400">each</span>
               </>
             )}
           </div>

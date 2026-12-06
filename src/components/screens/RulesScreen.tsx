@@ -647,13 +647,26 @@ export function RulesScreen() {
                 spend one charge; Instant ▶ ones you use on your turn. A returning Chronomancer recharges them ↻.
               </li>
               <li>
+                <b>Three kinds of ability</b> <Rd n="RD-100" /> <Rd n="RD-101" />: <b>Technologies</b> improve your own board — every one is
+                different, six each for your wheels, your exchanges, your return track, the spots on your cards, and your card capacity (hand,
+                Agendas, Mastery charges, or one more card seen when drawing). <b>Facilities</b> (Level II) improve the actions on the main board — extra gains and
+                cheaper building. <b>Masteries</b> work on time — the Future rings, Fractures, workers coming home and your other Masteries.
+              </li>
+              <li>
+                <b>Legacy Points from cards</b> <Rd n="RD-100" />: an Engineer activating a Technology gains 1 / 2 / 3 LP (for 1 / 2 / 3 required
+                Artifact types); an Architect operating a Facility gains 1 / 2 / 3 LP at Level I and 3 / 4 / 5 LP at Level II, and 1 / 2 / 3 LP
+                for upgrading it (for 1 / 2 / 3 required Technology types). A Project's development stages only cost resources and each gains its
+                LP — 1 / 2 / 4, 2 / 3 / 5 or 3 / 4 / 7 — and completing it adds its Temporal Restoration. Some stages also cost TF: you discard
+                that many Fractures from your supply, if you have them <Rd n="RD-101" />. Only Projects change Temporal Restoration.
+              </li>
+              <li>
                 <b>Scientific Achievements</b> — public goals on open cards (players + 1). At the end of your turn you claim every one you meet; its
                 place refills at the start of the next round. A scored Achievement goes into your area under your Agendas; you may score at most
                 5 <Rd n="RD-94" />.
               </li>
               <li>
                 <b>Research Agendas</b> — private goals scored at the end. You start with one; the Scientific Council offers more (hold at most
-                5: a new one replaces your oldest <Rd n="RD-94" />).
+                5: to take another, choose one to return <Rd n="RD-94" />). Agendas that score per item have no maximum <Rd n="RD-100" />.
               </li>
               <li>
                 <b>Wheel Enhancements</b> — tiles for your wheels. A returning Explorer on the Explorer spot installs one over a sector that shows one
@@ -686,7 +699,7 @@ export function RulesScreen() {
                 <ul>
                   <li>Chronomancers returning to their track (−1…−5)</li>
                   <li>the Temporal Anomaly’s bonus spots</li>
-                  <li>Medicine Technologies, some Facilities, Projects and Masteries</li>
+                  <li>Medicine Technologies, some Facilities and many Masteries</li>
                   <li>shield, cleansing and guard Enhancements</li>
                 </ul>
               </div>
@@ -700,7 +713,7 @@ export function RulesScreen() {
           <Section
             id="end"
             title="13. End of the game & scoring"
-            summary="When TR reaches 6 per player (12 / 18 / 24), finish the round so everyone has had the same number of turns; then count LP."
+            summary="When TR reaches 5 per player (10 / 15 / 20, RD-100), finish the round so everyone has had the same number of turns; then count LP."
           >
             <p>
               Each completed Project advances Temporal Restoration by its TR value. When TR reaches the target, the <b>final round</b> begins: play

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { planRotation } from '../engine/RotationEngine';
 import { spaceGate } from '../engine/RotationEngine';
 import { ACHIEVEMENTS, AGENDAS, ARTIFACTS, ENHANCEMENTS, MASTERIES, TECHNOLOGIES, getAgenda, getCard, getMastery } from '../data/cards';
 import { createGame } from '../engine/GameEngine';
@@ -6,7 +7,7 @@ import { getLegalMoves } from '../engine/MovementEngine';
 import { allMet } from '../engine/MetricEngine';
 import { agendaScore } from '../engine/ObjectiveEngine';
 import { scoreBreakdown } from '../engine/ScoringEngine';
-import { applyAll, applyCommand, validateRotation } from '../engine/TurnEngine';
+import { applyAll, applyCommand } from '../engine/TurnEngine';
 import type { Command, GameState } from '../types/game';
 import { deserializeGame, serializeGame } from '../utils/serialization';
 import { P, placeWorker, setupGame } from './helpers';
@@ -113,23 +114,22 @@ describe('Temporal Masteries', () => {
   });
 
   it('Instant: invoking spends a charge and resolves the effect; no charges → refused', () => {
-    const s = withMastery('Borrowed Hour', 1); // +3 Energy
-    const r = applyAll(s, [{ type: 'USE_MASTERY', cardId: id(MASTERIES, 'Borrowed Hour') }]);
-    expect(P(r, 0).inventory.energy).toBe(5);
+    const s = withMastery('Mend the Seam', 1); // RD-100: remove 2 TF
+    s.players[0]!.inventory.tf = 3;
+    const r = applyAll(s, [{ type: 'USE_MASTERY', cardId: id(MASTERIES, 'Mend the Seam') }]);
+    expect(P(r, 0).inventory.tf).toBe(1);
     expect(P(r, 0).assets.masteries[0]!.charges).toBe(0);
-    expect(applyCommand(r, { type: 'USE_MASTERY', cardId: id(MASTERIES, 'Borrowed Hour') }).ok).toBe(false);
+    expect(applyCommand(r, { type: 'USE_MASTERY', cardId: id(MASTERIES, 'Mend the Seam') }).ok).toBe(false);
     // Only Instant masteries can be invoked.
     expect(applyCommand(withMastery('Crowd Ward'), { type: 'USE_MASTERY', cardId: id(MASTERIES, 'Crowd Ward') }).ok).toBe(false);
   });
 
-  it('Permanent freeNotch: waives a paid notch and spends a charge only when it applies', () => {
-    const s = withMastery("Gatekeeper's Patience");
-    const check = validateRotation(s, 'gate', 'cw', 2);
-    expect(check.ok && check.plan.cost.energy).toBe(0);
-    const r = applyAll(s, [gateCw(2)]);
-    expect(P(r, 0).assets.masteries[0]!.charges).toBe(2);
-    const free = applyAll(withMastery("Gatekeeper's Patience"), [gateCw(1)]); // first CW notch is free anyway
-    expect(P(free, 0).assets.masteries[0]!.charges).toBe(3);
+  it('Permanent freeNotch (RD-100: the Future rings): waives a paid notch with a charge', () => {
+    const total = (pile: object) => Object.values(pile).reduce((x: number, y) => x + (y as number), 0);
+    const plain = planRotation(setupGame(), 'future', 'cw', 2);
+    const plan = planRotation(withMastery('Turning of the Rings'), 'future', 'cw', 2);
+    expect(total(plan.cost)).toBe(total(plain.cost) - 1);
+    expect(plan.masteryUses).toEqual([id(MASTERIES, 'Turning of the Rings')]);
   });
 
   it('Triggered shieldSpaceTf prevents crowded-space TF', () => {
@@ -140,9 +140,11 @@ describe('Temporal Masteries', () => {
     expect(P(r, 0).assets.masteries[0]!.charges).toBe(2);
   });
 
-  it('Triggered onPass fires when passing', () => {
-    const r = applyAll(withMastery('Patient Observer'), [gateCw(), pass]);
-    expect(P(r, 0).inventory.energy).toBe(2 + 2);
+  it('Triggered onPass fires when passing (RD-100: recharges the other Masteries)', () => {
+    const s = withMastery('Patient Observer');
+    s.players[0]!.assets.masteries.push({ id: id(MASTERIES, 'Mend the Seam'), charges: 0 });
+    const r = applyAll(s, [gateCw(), pass]);
+    expect(P(r, 0).assets.masteries.map((m) => m.charges)).toEqual([1, 1]);
   });
 
   it('Triggered absorbCollectedTf discards collected machine Fractures', () => {
@@ -154,16 +156,16 @@ describe('Temporal Masteries', () => {
   });
 
   it('a returning Chronomancer recharges a spent Mastery (and not a full one)', () => {
-    const full = withMastery('Chronal Rest');
+    const full = withMastery('Clean Hands');
     placeWorker(full, 'p0-chronomancer-1', 'F2.1');
     expect(getLegalMoves(applyAll(full, [gateCw()])).some((m) => m.to.zone === 'lab-card')).toBe(false);
 
-    const s = withMastery('Chronal Rest', 0); // recharge: 1 Knowledge, removes 1 TF
+    const s = withMastery('Clean Hands', 0); // recharge: 1 Credit, removes 1 TF
     s.players[0]!.inventory.tf = 2;
     placeWorker(s, 'p0-chronomancer-1', 'F2.1');
-    const r = applyAll(s, [gateCw(), { type: 'MOVE_WORKER', workerId: 'p0-chronomancer-1', to: { zone: 'lab-card', cardId: id(MASTERIES, 'Chronal Rest'), mode: 'operate' } }]);
+    const r = applyAll(s, [gateCw(), { type: 'MOVE_WORKER', workerId: 'p0-chronomancer-1', to: { zone: 'lab-card', cardId: id(MASTERIES, 'Clean Hands'), mode: 'operate' } }]);
     expect(P(r, 0).assets.masteries[0]!.charges).toBe(3);
-    expect(P(r, 0).inventory).toMatchObject({ knowledge: 1, tf: 1 });
+    expect(P(r, 0).inventory).toMatchObject({ credits: P(s, 0).inventory.credits - 1, tf: 1 });
   });
 });
 
@@ -287,10 +289,10 @@ describe('Scientific Achievements', () => {
     let s = setupGame();
     s.config.achievementFirstBonus = 2; // the bonus is 0 by default (RD-55); the mechanism stays
     s.config.achievementMode = 'fixedTiers'; // RD-32: everyone may claim each once
-    const applied = id(ACHIEVEMENTS, 'Applied Science'); // own 1 Technology, 3 LP
+    const applied = id(ACHIEVEMENTS, 'Applied Science'); // own 2 Technologies, 3 LP
     s.achievements.revealed = [applied];
-    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id);
-    s.players[1]!.assets.technologies.push(TECHNOLOGIES[1]!.id);
+    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id, TECHNOLOGIES[6]!.id); // RD-100: Applied Science needs 2
+    s.players[1]!.assets.technologies.push(TECHNOLOGIES[1]!.id, TECHNOLOGIES[7]!.id);
     s = applyAll(s, [gateCw(), pass]);
     expect(P(s, 0).legacyPoints).toBe(3 + 2);
     expect(s.achievements.claims[applied]).toEqual([0]);
@@ -305,12 +307,12 @@ describe('Scientific Achievements', () => {
     let s = setupGame();
     s.config.achievementMode = 'openCards';
     s.config.achievementDisplaySize = 2;
-    const applied = id(ACHIEVEMENTS, 'Applied Science'); // own 1 Technology, 3 LP
+    const applied = id(ACHIEVEMENTS, 'Applied Science'); // own 2 Technologies, 3 LP
     const other = ACHIEVEMENTS.find((a) => a.id !== applied && a.type === 'ambitious')!.id;
     const next = ACHIEVEMENTS.find((a) => a.id !== applied && a.id !== other)!.id;
     s.achievements = { revealed: [applied, other], claims: {}, deck: [next] };
-    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id);
-    s.players[1]!.assets.technologies.push(TECHNOLOGIES[1]!.id);
+    s.players[0]!.assets.technologies.push(TECHNOLOGIES[0]!.id, TECHNOLOGIES[6]!.id); // RD-100: Applied Science needs 2
+    s.players[1]!.assets.technologies.push(TECHNOLOGIES[1]!.id, TECHNOLOGIES[7]!.id);
     s = applyAll(s, [gateCw(), pass]); // P0 claims and takes it
     expect(P(s, 0).legacyPoints).toBe(3);
     expect(s.achievements.revealed).toEqual([other]);
