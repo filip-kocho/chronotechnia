@@ -83,7 +83,7 @@ describe('endgame', () => {
     s.players[1]!.legacyPoints = 11; // 11 − 1 = 10, tied on total but more TF
     expect(rankPlayers(s).map((r) => r.player)).toEqual([0, 1]);
     expect(rankPlayers(s).map((r) => r.rank)).toEqual([1, 2]);
-    s.players[1]!.assets.agendas = [AGENDAS.find((a) => a.name === 'Wealthy Patrons')!.id]; // 1 LP per resource (max 8)
+    s.players[1]!.assets.agendas = [AGENDAS.find((a) => a.name === 'Wealthy Patrons')!.id]; // 1 LP per resource (max 15, RD-108)
     expect(rankPlayers(s)[0]!.player).toBe(1);
   });
 });

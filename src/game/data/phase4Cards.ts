@@ -160,7 +160,7 @@ export const ACHIEVEMENTS: AchievementCard[] = (['accessible', 'intermediate', '
 type AgendaSpec = [name: string, flavor: string, scoring: AgendaScoring];
 const threshold = (requires: Condition[], lp: number): AgendaScoring => ({ kind: 'threshold', requires, lp });
 // RD-100: no "max X" on Agendas — every counted item scores.
-const per = (metric: Metric, lpEach: number): AgendaScoring => ({ kind: 'per', metric, lpEach });
+const per = (metric: Metric, lpEach: number, max?: number): AgendaScoring => ({ kind: 'per', metric, lpEach, ...(max ? { max } : {}) });
 
 const AGENDA_SPECS: Record<AgendaTheme, AgendaSpec[]> = {
   specialization: [
@@ -196,7 +196,8 @@ const AGENDA_SPECS: Record<AgendaTheme, AgendaSpec[]> = {
     ['Large Institute', 'Strength in numbers.', threshold([atLeast(M.workers, 12)], 10)],
     ['Specialist Corps', 'Four of a kind.', threshold([atLeast(M.maxProf, 4)], 8)],
     ['Full Complement', 'Every post filled.', threshold([atLeast(M.workers, 15)], 15)],
-    ['Wealthy Patrons', 'Leave a fortune behind.', per(M.resources, 1)],
+    // RD-108 (designer ruling 2026-12-07): at most 15 LP — uncapped, hoarding resources won every simulated game.
+    ['Wealthy Patrons', 'Leave a fortune behind.', per(M.resources, 1, 15)],
     ['Lean Operation', 'Small, and unbroken.', threshold([atMost(M.workers, 7), atMost(M.tf, 1)], 10)],
   ],
   fractures: [

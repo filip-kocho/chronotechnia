@@ -218,7 +218,7 @@ export type AgendaTheme = (typeof AGENDA_THEMES)[number];
 export type AgendaScoring =
   | { kind: 'threshold'; requires: Condition[]; lp: number }
   /** RD-100: no "max" — every counted item scores. */
-  | { kind: 'per'; metric: Metric; lpEach: number };
+  | { kind: 'per'; metric: Metric; lpEach: number; /** RD-108: most LP it can score (none = no maximum, RD-100). */ max?: number };
 
 export interface AgendaCard extends CardBase {
   category: 'agenda';

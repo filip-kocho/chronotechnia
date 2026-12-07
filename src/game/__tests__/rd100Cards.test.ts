@@ -1,3 +1,5 @@
+import { agendaScore } from '../engine/ObjectiveEngine';
+import { AGENDAS as AGD_ALL } from '../data/phase4Cards';
 import { MASTERIES as MAS_ALL, MAX_MASTERY_CHARGES } from '../data/phase4Cards';
 import { masteryCapacityOf } from '../engine/PassiveEngine';
 import { createGame as newGame } from '../engine/GameEngine';
@@ -48,8 +50,8 @@ describe('RD-100 card corrections', () => {
     }
   });
 
-  it('Agendas have no maximum', () => {
-    for (const a of AGENDAS) expect(a.scoring).not.toHaveProperty('max');
+  it('Agendas have no maximum — except Wealthy Patrons (RD-108)', () => {
+    for (const a of AGENDAS) if (a.name !== 'Wealthy Patrons') expect(a.scoring, a.name).not.toHaveProperty('max');
   });
 
   it('abilities follow their themes: Technologies the player board, Facilities main actions, Masteries time', () => {
@@ -152,5 +154,17 @@ describe('RD-107 Mastery charges', () => {
     expect(masteryCapacityOf(s, 0, 3)).toBe(3);
     expect(masteryCapacityOf(s, 0, 2)).toBe(3);
     expect(masteryCapacityOf(s, 0, 1)).toBe(2);
+  });
+});
+
+/** RD-108: Wealthy Patrons scores 1 LP per resource, at most 15. */
+describe('RD-108 Wealthy Patrons', () => {
+  it('stops at 15 LP', () => {
+    const s = newGame({ seed: 'patrons', players: [{ name: 'A', color: '#fff' }, { name: 'B', color: '#000' }] });
+    const card = AGD_ALL.find((a) => a.name === 'Wealthy Patrons')!;
+    s.players[0]!.inventory = { materials: 3, knowledge: 3, credits: 3, energy: 3, tf: 0 };
+    expect(agendaScore(s, 0, card)).toBe(12);
+    s.players[0]!.inventory = { materials: 900, knowledge: 900, credits: 900, energy: 900, tf: 0 };
+    expect(agendaScore(s, 0, card)).toBe(15);
   });
 });

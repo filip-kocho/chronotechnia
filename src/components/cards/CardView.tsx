@@ -449,7 +449,7 @@ export function CardView({ cardId, compact, level, stage, charges, occupantColor
             ) : (
               <>
                 <Lp value={card.scoring.lpEach} size={13} className="text-brass-100" />
-                <span className="text-[10px] text-slate-400">each</span>
+                <span className="text-[10px] text-slate-400">each{card.scoring.max !== undefined ? ` · max ${card.scoring.max}` : ''}</span>
               </>
             )}
           </div>

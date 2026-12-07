@@ -293,7 +293,7 @@ function eachText(m: Metric): string {
 
 export function agendaText(s: AgendaScoring): string {
   if (s.kind === 'threshold') return `${s.lp} LP: ${conditionsText(s.requires)}`;
-  return `${s.lpEach} LP for ${eachText(s.metric)}.`;
+  return `${s.lpEach} LP for ${eachText(s.metric)}${s.max !== undefined ? `, max ${s.max} LP` : ''}.`;
 }
 
 export function enhancementText(e: EnhancementEffect): string {

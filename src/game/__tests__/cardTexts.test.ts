@@ -11,6 +11,7 @@ const agd = (name: string) => AGENDAS.find((a) => a.name === name)!;
 describe('card texts follow the current rules', () => {
   it('type counts: five Artifact, Facility and Project types', () => {
     expect(conditionsText(ach('Broad Discovery').requires)).toBe('Own an Artifact of every type (all 5).');
+    expect(agendaText(agd('Wealthy Patrons').scoring)).toMatch(/max 15 LP.$/); // RD-108
     expect(agendaText(agd('Mixed Economy').scoring)).toBe('12 LP: Own Facilities of at least 4 different types.');
     expect(conditionsText(ach('Many Restorations').requires)).toBe('Complete Projects of at least 4 different types.'); // RD-100: raised from 3
     expect(agendaText(agd('Many Fronts').scoring)).not.toMatch(/3 types/);
